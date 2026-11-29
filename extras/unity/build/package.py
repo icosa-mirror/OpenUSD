@@ -58,8 +58,9 @@ def normalize_resources(source, destination):
                 if Path(plugin.get(key, "")).is_absolute():
                     raise RuntimeError(f"Non-relocatable plugin resource: {path}")
         write_json(path, data)
+    # WindowsPath ordering folds case; POSIX ordering does not. Hash one portable order.
     files = [{"path": p.relative_to(destination).as_posix(), "sha256": digest(p)}
-             for p in sorted(destination.rglob("*")) if p.is_file()]
+             for p in sorted(destination.rglob("*"), key=lambda p: p.relative_to(destination).as_posix()) if p.is_file()]
     resource_id = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
     write_json(destination / "resource-manifest.json", {"id": resource_id, "files": files})
     return resource_id
