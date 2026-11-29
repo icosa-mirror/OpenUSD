@@ -78,6 +78,7 @@ def main():
     consumer_build = target / "sdk-consumer-build"
     logs = target / "logs"
     settings = SPEC["targets"][args.target]
+    target_flags = platform_args(args.target)
     for directory in (sdk, distribution, relocated, consumer_build):
         fresh_directory(directory, target)
     for name in ("usd", "tbb"):
@@ -96,9 +97,11 @@ def main():
         shutil.copy2(original, notices / name)
     shutil.copy2(ROOT / "extras/unity/SDK.md", sdk / "README.md")
     if settings["os"] == "android":
-        runtime = target / "artifact/plugins/libc++_shared.so"
+        from symbols import android_tool
+        triple = "aarch64-linux-android" if settings["architecture"] == "arm64-v8a" else "x86_64-linux-android"
+        runtime = android_tool("llvm-readelf").parent.parent / "sysroot/usr/lib" / triple / "libc++_shared.so"
         if not runtime.is_file():
-            raise RuntimeError("Stage the native artifact first to supply the matching Android C++ runtime")
+            raise RuntimeError(f"Missing C++ runtime in the pinned Android NDK: {runtime}")
         (sdk / "runtime").mkdir()
         shutil.copy2(runtime, sdk / "runtime/libc++_shared.so")
     compiler = {}
@@ -136,7 +139,7 @@ def main():
     env = windows_environment()
     cmake_options = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
                      f"-DCMAKE_PREFIX_PATH={(relocated / 'usd').as_posix()};{(relocated / 'tbb').as_posix()}",
-                     f"-DOPENUSD_SDK_ROOT={relocated.as_posix()}", *platform_args(args.target)]
+                     f"-DOPENUSD_SDK_ROOT={relocated.as_posix()}", *target_flags]
     if settings["os"] in ("android", "ios"):
         cmake_options += ["-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF"]
     run(["cmake", "-S", ROOT / "extras/unity/sdk-consumer", "-B", consumer_build, *cmake_options],
