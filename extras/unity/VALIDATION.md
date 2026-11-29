@@ -29,6 +29,7 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 3. At the end of the sample, Unity's `Profiler.GetTotalAllocatedMemoryLong()` reported **49,921,689 bytes** and `GC.GetTotalMemory(false)` reported **622,592 bytes**. These are process/sample observations, not incremental USD memory costs or operating-system resident memory measurements.
 4. Clean-source diagnostic archive containing Windows x64 and Android ARM64: **11,554,259 bytes**. Native Windows DLL: **18,315,264 bytes**; Android ARM64 library: **24,238,576 bytes**. These exclude other platform slices and the application's shared Android C++ runtime.
 5. The IL2CPP test used the same API2 implementation before the final commit metadata was embedded (`9c0f782` plus the then-uncommitted mesh implementation); the clean tarball check subsequently used `c08374f`. The all-platform candidate must come from one CI source revision.
+6. Separate Windows native-load observation: a fresh PowerShell 7.6.10 / .NET 10.0.15 process loaded the `c08374f` DLL through `NativeLibrary.Load` in **420.586 ms**. Private bytes changed from **28,266,496** to **40,464,384**; working set changed from **79,683,584** to **92,082,176** bytes. This includes host/runtime/loader overhead and native static initialization, with uncontrolled filesystem caches. It is a different host/configuration from the Unity sample and does not measure incremental stage memory or Unity startup.
 
 ## Decisions made during implementation
 
@@ -48,6 +49,8 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 14. Unity material conversion needs a graphics device in players. The same geometry IL2CPP player passed with Direct3D11 and failed its material-color assertion under NullGfx. The conversion API now reports that requirement explicitly; headless applications can use the mesh/data API.
 15. iOS package discovery must include the target install prefixes outside the Apple SDK sysroot, just as Android's must. CI exposed a missed oneTBB config search; the shared cross-compilation search policy now covers both mobile platforms.
 16. macOS shared-wrapper exports are explicitly restricted to the C interface derived from its header. Static USD/oneTBB implementation symbols are not intended as a public API. iOS links static archives into the application; coexistence with other USD/oneTBB integrations remains unverified.
+17. Resource identity uses sorted portable path strings. Identical CI Linux and local Windows payloads exposed `Path`'s different case-ordering rules; restaging both with the corrected ordering produced resource ID `0b2b43003e892994de3a0240410fa124ed29a171ccb8efdca33bbd4604d96dee`.
+18. The iOS CMake smoke target is a plain native link-check executable, with app-bundle defaults disabled. It inherits the static wrapper's whole-archive USD/TBB dependency interface. The actual Unity iOS application uses the package's Xcode build processor.
 
 ## Outstanding gates
 
