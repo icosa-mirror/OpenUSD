@@ -1,6 +1,11 @@
 # OpenUSD for Unity: cross-platform implementation plan
 
-Status: implementation in progress. See [the validation record](extras/unity/VALIDATION.md) for actual build/runtime evidence and outstanding gates; this plan does not itself establish platform support.
+Status: the original implementation plan below records the independent Unity binding work. **Native SDK delivery is implemented and verified by CI; this OpenUSD fork is ready as the backbone for downstream Toolkit integration.** See [SDK delivery](extras/unity/SDK.md) and [the validation record](extras/unity/VALIDATION.md) for actual artifacts, build/runtime evidence and outstanding gates.
+
+1. Keep platform fixes, pinned OpenUSD/oneTBB builds, SDK packaging and native CI in this repository.
+2. Use CI to build, checksum and verify downloadable SDKs, including a consumer built from relocated headers/libraries. Preserve existing wrapper/package checks as regression coverage.
+3. Apply the [completed Toolkit compatibility findings](extras/unity/experiments/toolkit-sdk/README.md) to a separate Toolkit integration after the SDK backbone is ready. Downstream scope is Unity 6.6 runtime import/export, with materials/textures ahead of deeper animation or Editor workflows.
+4. The independent org.icosa.openusd package remains the validated reference consumer described below; its feature backlog is not a prerequisite for the Toolkit SDK handoff. Mobile device execution and public release publication remain separate gates.
 
 Prepared: 2026-11-29. Repository: [icosa-mirror/OpenUSD](https://github.com/icosa-mirror/OpenUSD).
 

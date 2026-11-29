@@ -2,7 +2,7 @@
 
 Updated: 2026-11-29. **Reviewable preview candidate; no GitHub Release, registry upload or release tag has been published.**
 
-## Exact candidate
+## Exact Unity preview candidate
 
 1. Package: `org.icosa.openusd`, version `0.1.0-preview.2`, native ABI **2**.
 2. Binary/package source: [`f30096ea2fcdb848e17030228a1c427c8993eda2`](https://github.com/icosa-mirror/OpenUSD/commit/f30096ea2fcdb848e17030228a1c427c8993eda2).
@@ -60,5 +60,16 @@ Native symbols were additionally exercised by resolving the Android `IcosaUsd_Ge
 
 1. Windows binaries require the x64 Microsoft C++ v14 runtime (`MSVCP140.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`) and Windows system/UCRT libraries. The final CI DLL's imports were inspected; USD and TBB are embedded. Linux follows the Ubuntu 22.04 build baseline. macOS targets 12.0+, iOS 13.0+, Android API 28+/NDK r27c. Unity's own platform requirements also apply.
 2. Unity 6.0 is the foundational API target. Exact exercised versions are 6000.3.18f1 Editor/Android and 6000.6.0f1 Windows IL2CPP. Other Unity patches, Linux/macOS Unity Editors, a Unity-exported iOS app and mobile device execution are not validated by the native CI matrix. Unity CI awaits an explicitly authorized licensing setup.
-3. Unsupported conversion areas include texture/shader graphs, animation/skinning, instance reconstruction, mesh holes and subdivision refinement. Export flattens composition/hierarchy; imported subdivision meshes use their control cages. Next feature order remains composition/reference workflows, shading/textures, instancing, then animation/skinning according to concrete user needs.
+3. Unsupported conversion areas include texture/shader graphs, animation/skinning, instance reconstruction, mesh holes and subdivision refinement. Export flattens composition/hierarchy; imported subdivision meshes use their control cages. Further Unity feature work is planned through downstream Toolkit integration, targeting Unity 6.6 runtime with materials/textures first; this repository's current delivery focus is the reusable native SDK.
 4. The initial implementation stops at reviewable artifacts as specified in `UNITY-PLUGIN-PLAN.md` section 6.3. GitHub Release publication, registry upload, release tagging and signing require separate authorization. A green build is not an authorized release, and no mobile runtime claim is made.
+
+
+## Reusable native SDK backbone
+
+1. Native SDK delivery source: [0133a7953516ca00e457bc4b9dc4d2d43bf19c19](https://github.com/icosa-mirror/OpenUSD/commit/0133a7953516ca00e457bc4b9dc4d2d43bf19c19). [CI run 46283397834](https://github.com/icosa-mirror/OpenUSD/actions/runs/46283397834) passed all eight native jobs and Unity package assembly. Subsequent documentation commits do not change these binary inputs.
+2. Eight openusd-sdk-TARGET artifacts contain headers, static USD/TBB libraries, relocatable CMake package exports, normalized schema resources, notices, a source/profile/file manifest, archive checksums, and a validation sidecar bound to the exact archive hash. Android includes its pinned NDK C++ runtime and notices. See [the SDK contract](SDK.md).
+3. Every SDK was archived, extracted into a different location, checked against its complete file inventory, and used to compile/link the standalone SDK consumer. CMake checks that selected core/TBB libraries and the USD include directory are inside the extraction.
+4. Windows, Linux, macOS ARM64 and macOS Intel additionally executed schema discovery and stage export/reopen against the extracted resources. iOS device/simulator consumers linked with release dead stripping and had their platform metadata inspected. Android ARM64/x64 consumers linked and passed architecture/dependency/16 KB LOAD-alignment inspection. No mobile execution is claimed.
+5. All eight jobs restored the exact pinned dependency SDK cache; each rebuilt/verified its wrapper and independently checked SDK consumption. The existing native/.NET regressions and coherent UPM assembly also passed.
+6. The earlier Unity IL2CPP/APK execution and inspection evidence above belongs to its explicitly identified preview candidate. This new SDK run does not imply a fresh Unity player or device test, and it does not publish or replace the local release candidate.
+7. The completed Windows Toolkit compatibility experiment is preserved in [its report](experiments/toolkit-sdk/README.md) with the focused patch and fixture. Toolkit mobile integration is downstream work; the SDK check here uses a direct native consumer without depending on the Toolkit or IcosaUsd wrappers.

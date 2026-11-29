@@ -7,8 +7,19 @@ interchange between graphics applications.
 
 For more details, please visit the web site [here](http://openusd.org).
 
-Build Status
-------------
+Icosa cross-platform SDK builds
+-------------------------------
+
+This fork uses one integration branch, **dev**, to build a pinned OpenUSD/oneTBB SDK for Windows, Linux, macOS, iOS and Android. GitHub Actions produces native SDK artifacts for downstream integrations, including future Unity USD Toolkit work.
+
+1. [SDK artifacts, build profile and consumption](extras/unity/SDK.md)
+2. [Exact validation evidence and remaining runtime limits](extras/unity/VALIDATION.md)
+3. [Implementation plan and current direction](UNITY-PLUGIN-PLAN.md)
+
+[![Icosa native SDK and Unity plugin CI](https://github.com/icosa-mirror/OpenUSD/actions/workflows/unity-plugin.yml/badge.svg?branch=dev)](https://github.com/icosa-mirror/OpenUSD/actions/workflows/unity-plugin.yml)
+
+Upstream Build Status
+---------------------
 
 |         |   Status   |
 |:-------:|:---------:|

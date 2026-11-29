@@ -2,6 +2,8 @@
 
 This repository supplies the native backbone for downstream integrations, including a separate Unity USD Toolkit fork. Each SDK contains OpenUSD and oneTBB headers, static libraries, CMake package exports, USD schema resources, dependency notices, and build identity. It does not require the IcosaUsd C wrapper or its managed API.
 
+Verified baseline: [CI run 46283397834](https://github.com/icosa-mirror/OpenUSD/actions/runs/46283397834), source **0133a7953516ca00e457bc4b9dc4d2d43bf19c19**. All eight SDK jobs and Unity package assembly passed. [Validation scope](VALIDATION.md#reusable-native-sdk-backbone) distinguishes desktop execution from mobile build/link checks.
+
 ## CI contract
 
 1. The **Unity plugin** workflow builds or restores the pinned SDKs across eight targets, verifies the current wrapper, and packages each SDK with an independent relocated consumer check.
