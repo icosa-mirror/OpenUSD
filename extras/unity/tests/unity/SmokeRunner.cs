@@ -13,12 +13,25 @@ using UnityEngine;
 public static class IcosaUsdUnitySmoke
 {
     public static void BuildWindowsIl2Cpp()
+        => BuildIl2Cpp(BuildTarget.StandaloneWindows64, NamedBuildTarget.Standalone);
+
+    public static void BuildAndroidIl2Cpp()
+    {
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "org.icosa.openusd.smoke");
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.useCustomKeystore = false;
+        EditorUserBuildSettings.buildAppBundle = false;
+        BuildIl2Cpp(BuildTarget.Android, NamedBuildTarget.Android);
+    }
+
+    private static void BuildIl2Cpp(BuildTarget target, NamedBuildTarget namedTarget)
     {
         string[] args = Environment.GetCommandLineArgs();
         int outputIndex = Array.IndexOf(args, "-buildOutput");
         if (outputIndex < 0 || outputIndex + 1 >= args.Length)
             throw new BuildFailedException("Pass a player output path through Unity CLI --output-path.");
-        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetScriptingBackend(namedTarget, ScriptingImplementation.IL2CPP);
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var playerSmoke = new GameObject("Icosa USD player smoke").AddComponent<IcosaUsdPlayerSmoke>();
         playerSmoke.MaterialShader = Shader.Find("Standard");
@@ -27,13 +40,13 @@ public static class IcosaUsdUnitySmoke
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { scenePath },
-            target = BuildTarget.StandaloneWindows64,
+            target = target,
             locationPathName = args[outputIndex + 1],
             options = BuildOptions.Development
         });
         if (report.summary.result != BuildResult.Succeeded)
             throw new BuildFailedException($"Icosa USD IL2CPP build failed: {report.summary.result}");
-        Debug.Log($"[IcosaUsdUnitySmoke] IL2CPP BUILD PASS: {Application.unityVersion}; {report.summary.totalSize} bytes");
+        Debug.Log($"[IcosaUsdUnitySmoke] IL2CPP BUILD PASS: {Application.unityVersion}; {target}; {report.summary.totalSize} bytes");
     }
 
 #if UNITY_EDITOR_WIN

@@ -31,6 +31,8 @@ See `VALIDATION.md` for actual checks and outstanding work, and `package/Documen
 
 For the local Editor check, assemble a diagnostic package, run `python extras/unity/build/unity_smoke.py --package _unity/distribution/package`, and run the generated `_unity/UnitySmoke` project with Unity CLI using `-executeMethod IcosaUsdUnitySmoke.Run`. The build specification records the validation Editor version. The temporary local package reference is ignored by Git. On Windows, ensure the launch process has `ALLUSERSPROFILE` set to `ProgramData` if the surrounding shell omitted it.
 
+The same smoke project can build an Android ARM64/API 28 IL2CPP APK with `IcosaUsdUnitySmoke.BuildAndroidIl2Cpp`. Inspect the resulting APK with `python extras/unity/build/verify_apk.py --apk path/to/app.apk --sdk path/to/Android/SDK --native-artifact _unity/android-arm64/artifact`, supplying the artifact that actually produced the package's Android library and the matching `ANDROID_NDK_ROOT`. This checks resource hashes, native revision/build IDs, C++ runtime identity, ELF alignment and ZIP/extraction settings. It does not execute the player or prove resource extraction on a device.
+
 ## Native debug symbols
 
 CI uploads `unity-symbols-<target>` separately from the native payload and UPM archive. Each symbol manifest records the source revision, runtime-binary SHA-256 and symbol-file checksums; the UPM build manifest embeds these records. Keep symbols from the same run as your package.
