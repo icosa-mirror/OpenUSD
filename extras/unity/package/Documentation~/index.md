@@ -90,3 +90,11 @@ using (var stage = UsdStage.Create())
 1. This table describes the intended package matrix. The artifact's validation record distinguishes compilation, native execution, Unity Editor, IL2CPP, simulator, and physical-device results. Do not infer device execution from a successful cross-compile.
 2. The foundational package targets Unity 6.0 APIs. Exact Editor/player versions actually exercised are recorded separately; an API target is not proof of testing every Unity patch.
 3. New wrapper code is Apache-2.0. OpenUSD and bundled dependencies retain their own licenses and notices included in the package.
+
+## 6. Preview API compatibility
+
+1. Install native libraries, managed assemblies and resources from one assembled artifact. The native ABI is currently **2**; managed initialization rejects a different ABI before calling operational entry points. This preview intentionally breaks the earlier ABI1 initialization signature to supply a mobile-safe temporary directory.
+2. Native names use `IcosaUsd_`, managed bindings use `Icosa.OpenUsd`, and the UPM identifier is `org.icosa.openusd`. C++/USD types are kept behind the C interface. Interface/structure layout changes require an ABI revision; the package remains pre-1.0 while this interface evolves.
+3. Stages and native snapshots have explicit ownership. `UsdStage.Dispose()` closes a stage; `ReadMesh` returns independent managed arrays and closes its temporary native snapshot. Exported Unity objects retain their generated meshes/materials until their owning root is destroyed.
+4. Native operations are serialized; errors belong to the calling thread. Unity object conversion and initialization must run on Unity's main thread. Resource initialization is asynchronous; stage composition and conversion are synchronous.
+5. Preview support covers static polygon data at the selected/default time and literal material values. Native USD composition resolves references during stage loading, but Unity export flattens the resulting scene. Complex shading, textures, instances, animation and skinning need future dedicated adapters.

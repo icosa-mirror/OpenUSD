@@ -16,9 +16,19 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 | macOS/iOS | CI configuration failed | An Xcode-only setting was incorrectly passed to Ninja; corrected for the next run. No successful Apple binary result yet |
 | Relocated Windows native/managed payload | Passed | Separate directory with copied schema resources; no USD/TBB shared-library dependency |
 | Diagnostic UPM package in Unity Editor | Passed | Unity 6000.3.18f1 Windows x64; mesh API2, concave polygon, material subsets, indexed UVs, normals/winding, centimetres/Z-up conversion, static round trip and generated-resource cleanup |
-| Windows IL2CPP player build and execution | Passed | Unity 6000.6.0f1; own headless player exited 0 after loading packaged resources and round-tripping a stage; not a 6000.3 IL2CPP result |
+| Windows IL2CPP player build and execution | Passed | Unity 6000.6.0f1, Direct3D11; API2 mesh/material/UV/axis conversion and USDZ export/reopen; exit 0. Separate earlier data-only headless player passed. Not a 6000.3 IL2CPP result |
 | Physical Android/iOS devices | Not run | Required before advertising device runtime validation |
 | Mesh/data API2 and USDZ | Passed in relocated .NET host | Windows x64; parent transforms, metrics, topology, indexed UVs, uniform normals, material subsets, stale-attribute replacement, USDZ reopen and relative layer references |
+| Clean tarball installation | Passed | Fresh Unity 6000.3.18f1 project installed the diagnostic `.tgz`, resolved native importer metadata/resources and passed geometry conversion. Native revision `c08374f`, clean source |
+| Invalid artifact rejection | Passed | Missing targets, dirty source, wrong ABI, changed native payload and escaping artifact path rejected; mixed source revisions also rejected during assembly |
+
+## Sample measurements
+
+1. Windows x64 Development IL2CPP player, Unity 6000.6.0f1, Direct3D11, one authored triangle with normals/UVs and one literal red material; one execution on this workstation, not a performance benchmark.
+2. Resource validation plus native initialization: **230.749 ms**. Initialization through stage creation, mesh import/export and USDZ reopen: **270.125 ms**. These timings start inside `Start`; they exclude Unity process startup and do not isolate operating-system native loader time. Filesystem caches were not controlled.
+3. At the end of the sample, Unity's `Profiler.GetTotalAllocatedMemoryLong()` reported **49,921,689 bytes** and `GC.GetTotalMemory(false)` reported **622,592 bytes**. These are process/sample observations, not incremental USD memory costs or operating-system resident memory measurements.
+4. Clean-source diagnostic archive containing Windows x64 and Android ARM64: **11,554,259 bytes**. Native Windows DLL: **18,315,264 bytes**; Android ARM64 library: **24,238,576 bytes**. These exclude other platform slices and the application's shared Android C++ runtime.
+5. The IL2CPP test used the same API2 implementation before the final commit metadata was embedded (`9c0f782` plus the then-uncommitted mesh implementation); the clean tarball check subsequently used `c08374f`. The all-platform candidate must come from one CI source revision.
 
 ## Decisions made during implementation
 
@@ -36,11 +46,13 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 12. API2 adds explicit temporary-directory initialization for mobile USDZ export. Unity supplies its writable cache directory; .NET uses the system temporary directory. The package remains pre-1.0 and does not promise compatibility with API1 previews.
 13. Static conversion bakes default-time world transforms and converts metres/Y-up or authored units/Z-up into Unity coordinates. It supports polygon triangulation, normals/UV interpolation, and literal PreviewSurface values. Texture/shader graphs, animation/skinning, instance reconstruction and composition-preserving export remain unsupported.
 14. Unity material conversion needs a graphics device in players. The same geometry IL2CPP player passed with Direct3D11 and failed its material-color assertion under NullGfx. The conversion API now reports that requirement explicitly; headless applications can use the mesh/data API.
+15. iOS package discovery must include the target install prefixes outside the Apple SDK sysroot, just as Android's must. CI exposed a missed oneTBB config search; the shared cross-compilation search policy now covers both mobile platforms.
+16. macOS shared-wrapper exports are explicitly restricted to the C interface derived from its header. Static USD/oneTBB implementation symbols are not intended as a public API. iOS links static archives into the application; coexistence with other USD/oneTBB integrations remains unverified.
 
 ## Outstanding gates
 
 1. Finish and inspect every required native target and its dependencies/exports/alignment.
-2. Verify relocation, package metadata, schema resources, and invalid/incomplete artifact rejection.
-3. Complete the GitHub Actions matrix on one source revision. [Run 46260014782](https://github.com/icosa-mirror/OpenUSD/actions/runs/46260014782) passed Linux and both Android targets. Windows compiled/tested but failed to locate `dumpbin` in a new CI step; explicit selected-environment executable resolution is corrected locally. Apple configuration is corrected locally. The first run's unpublished CMake pin was replaced with available 3.31.6. Upstream's Pixar infrastructure workflow is disabled for this fork only.
-4. Finish current API2 IL2CPP/USDZ player validation and mobile execution as equipment/CI allows. Record sample startup/memory observations and distinguish Editor, managed host, player and device evidence.
+2. Repeat clean-install checks with the complete CI artifact; the available two-platform diagnostic archive passed installation, relocation, metadata/resource and rejection checks.
+3. Complete the GitHub Actions matrix on one source revision. [Run 46262701897](https://github.com/icosa-mirror/OpenUSD/actions/runs/46262701897) builds `c08374f` with the CI corrections and API2. Previous run `46260014782` passed Linux and both Android targets. Windows compiled/tested but failed to locate `dumpbin`; explicit executable resolution is now fixed. Apple configuration is also corrected. The first run's unpublished CMake pin was replaced with available 3.31.6. Upstream's Pixar infrastructure workflow is disabled for this fork only.
+4. Android/iOS device execution remains unverified. ADB found no attached devices on this machine; the owner explicitly chose to continue with CI and desktop checks for now. No mobile runtime-support claim follows from compilation.
 5. Review release-base policy, public API, notices, deployment minima, and device evidence before preparing a public release candidate. The pinned 0.27.2 development snapshot is retained for the preview; a stable release base is a separate decision.
