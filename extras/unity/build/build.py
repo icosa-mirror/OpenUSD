@@ -126,8 +126,8 @@ def main():
 
     def configure(name, source, install, options):
         search_roots = []
-        if SPEC["targets"][args.target]["os"] == "android":
-            # Target installs sit outside the NDK sysroot. Prefixes below are target-specific.
+        if SPEC["targets"][args.target]["os"] in ("android", "ios"):
+            # Target installs sit outside the SDK sysroot. Prefixes below are target-specific.
             search_roots = ["-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF"]
         run(["cmake", "-S", source, "-B", target / f"{name}-build", *common,
              f"-DCMAKE_INSTALL_PREFIX={install.as_posix()}", *search_roots, *options], logs / f"{name}-configure.log", env)
