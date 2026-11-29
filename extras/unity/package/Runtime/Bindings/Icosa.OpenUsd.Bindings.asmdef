@@ -1,0 +1,8 @@
+{
+  "name": "Icosa.OpenUsd.Bindings",
+  "rootNamespace": "Icosa.OpenUsd",
+  "references": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

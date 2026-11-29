@@ -1,0 +1,7 @@
+{
+  "name": "Icosa.OpenUsd.Unity",
+  "rootNamespace": "Icosa.OpenUsd.Unity",
+  "references": ["Icosa.OpenUsd.Bindings"],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}

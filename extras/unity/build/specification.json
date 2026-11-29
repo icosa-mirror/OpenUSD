@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "package_name": "org.icosa.openusd",
+  "package_version": "0.1.0-preview.1",
+  "abi_version": 1,
+  "upstream_base": "72d7fe3b8e67828e8d8f1d7c80ffe22b1536a16c",
+  "source_policy": "Integration snapshot; not an upstream released OpenUSD version",
+  "unity_minimum": "6000.0",
+  "unity_validation_editor": "6000.3.18f1",
+  "cmake_minimum": "3.27",
+  "cmake_ci": "3.31.8",
+  "python_ci": "3.12",
+  "dotnet_ci": "8.0.x",
+  "xcode_ci": "16.4",
+  "tbb": {
+    "version": "2021.12.0",
+    "url": "https://codeload.github.com/oneapi-src/oneTBB/zip/refs/tags/v2021.12.0",
+    "sha256": "fe6ca052b5bdd2c6e0616b360c9b0dcbcc46e01bbd0aa8fd0517c17fc58931db",
+    "source_directory": "oneTBB-2021.12.0",
+    "linkage": "static"
+  },
+  "targets": {
+    "windows-x64": {"os": "windows", "architecture": "x86_64", "runner": "windows-2022"},
+    "linux-x64": {"os": "linux", "architecture": "x86_64", "runner": "ubuntu-22.04"},
+    "macos-arm64": {"os": "macos", "architecture": "arm64", "deployment_target": "12.0", "runner": "macos-15"},
+    "macos-x64": {"os": "macos", "architecture": "x86_64", "deployment_target": "12.0", "runner": "macos-15-intel"},
+    "ios-arm64": {"os": "ios", "architecture": "arm64", "deployment_target": "13.0", "sdk": "iphoneos", "runner": "macos-15"},
+    "ios-simulator-arm64": {"os": "ios", "architecture": "arm64", "deployment_target": "13.0", "sdk": "iphonesimulator", "runner": "macos-15"},
+    "android-arm64": {"os": "android", "architecture": "arm64-v8a", "api": 28, "ndk": "27.2.12479018", "runner": "ubuntu-22.04"},
+    "android-x64": {"os": "android", "architecture": "x86_64", "api": 28, "ndk": "27.2.12479018", "runner": "ubuntu-22.04"}
+  },
+  "required_release_targets": ["windows-x64", "linux-x64", "macos-arm64", "macos-x64", "ios-arm64", "android-arm64"]
+}

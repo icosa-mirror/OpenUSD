@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Inspect the actual target binary and exercise a relocated managed consumer on desktop."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+from build import ROOT, SPEC, windows_environment, run
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", choices=SPEC["targets"], required=True)
+    parser.add_argument("--work-root", type=Path, default=ROOT / "_unity")
+    args = parser.parse_args()
+    target = args.work_root.resolve() / args.target
+    artifact = target / "artifact"
+    configuration = SPEC["targets"][args.target]
+    os_name = configuration["os"]
+    env = windows_environment()
+    binaries = list((artifact / "plugins").iterdir())
+    library = next(p for p in binaries if p.name in ("IcosaUsd.dll", "libIcosaUsd.so", "libIcosaUsd.dylib", "libIcosaUsd.a"))
+    logs = target / "logs"
+    if os_name == "windows":
+        command = ["dumpbin", "/DEPENDENTS", "/EXPORTS", str(library)]
+    elif os_name in ("macos", "ios"):
+        command = ["nm", "-g", str(library)]
+    else:
+        readelf = "readelf"
+        if os_name == "android":
+            ndk = Path(os.environ.get("ANDROID_NDK_ROOT") or os.environ["ANDROID_NDK_HOME"])
+            tools = list((ndk / "toolchains/llvm/prebuilt").glob("*/bin/llvm-readelf*"))
+            readelf = str(next(p for p in tools if p.suffix in ("", ".exe")))
+        command = [readelf, "-W", "-h", "-l", "-d", "--dyn-syms", str(library)]
+    run(command, logs / "binary-inspection.log", env)
+    report = (logs / "binary-inspection.log").read_text(encoding="utf-8", errors="replace")
+    for name in ("IcosaUsd_GetAbiVersion", "IcosaUsd_Initialize", "IcosaUsd_StageOpen", "IcosaUsd_StageExport"):
+        if name not in report:
+            raise RuntimeError(f"Missing exported C interface function: {name}")
+    if os_name in ("linux", "android"):
+        machine = re.search(r"Machine:\s*(.+)", report)
+        expected = "AArch64" if configuration["architecture"] == "arm64-v8a" else "X86-64"
+        if not machine or expected.lower() not in machine.group(1).lower():
+            raise RuntimeError(f"ELF architecture does not match {args.target}")
+        needed = re.findall(r"Shared library: \[([^\]]+)\]", report)
+        if any("usd" in name.lower() or "tbb" in name.lower() for name in needed):
+            raise RuntimeError(f"Unexpected non-embedded USD/TBB dependency: {needed}")
+        if os_name == "android":
+            loads = [line.split()[-1] for line in report.splitlines() if line.lstrip().startswith("LOAD ")]
+            if not loads or any(int(value, 16) < 16384 for value in loads):
+                raise RuntimeError("Android ELF LOAD segments are not 16 KB aligned")
+    if os_name in ("macos", "ios"):
+        run(["lipo", "-archs", library], logs / "architectures.log", env)
+        arches = (logs / "architectures.log").read_text(encoding="utf-8")
+        if configuration["architecture"] not in arches:
+            raise RuntimeError("Apple binary does not contain the expected architecture")
+        if os_name == "ios":
+            run(["xcrun", "vtool", "-show-build", target / "native/tests/IcosaUsdSmoke"], logs / "apple-platform.log", env)
+            expected = "IOSSIMULATOR" if configuration["sdk"] == "iphonesimulator" else "IOS"
+            metadata = (logs / "apple-platform.log").read_text(encoding="utf-8")
+            if not re.search(rf"platform\s+{expected}\s", metadata):
+                raise RuntimeError("Apple consumer has the wrong device/simulator platform")
+    managed = os_name in ("windows", "linux", "macos")
+    if managed:
+        project = ROOT / "extras/unity/tests/managed/ManagedSmoke.csproj"
+        run(["dotnet", "build", project, "--configuration", "Release", "--nologo"], logs / "managed-build.log", env)
+        relocated = target / "relocated"
+        relocated.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(project.parent / "bin/Release/net8.0", relocated, dirs_exist_ok=True)
+        shutil.copy2(library, relocated / library.name)
+        shutil.copytree(artifact / "resources", relocated / "resources", dirs_exist_ok=True)
+        run(["dotnet", relocated / "ManagedSmoke.dll", relocated / "resources", relocated / "roundtrip-é.usdc"],
+            logs / "managed-relocated-test.log", env, cwd=relocated)
+    record = {"target": args.target, "binary_inspection": "passed",
+              "managed_relocated_execution": "passed" if managed else "not-run",
+              "unity_editor": "not-run", "il2cpp": "not-run", "physical_device": "not-run"}
+    validation_file = artifact / "validation.json"
+    validation_file.write_text(f"{json.dumps(record, indent=2)}\n", encoding="utf-8")
+    manifest_file = artifact / "manifest.json"
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    manifest["validation"] = record
+    manifest["files"] = [entry for entry in manifest["files"] if entry["path"] != "validation.json"]
+    manifest["files"].append({"path": "validation.json", "sha256": hashlib.sha256(validation_file.read_bytes()).hexdigest()})
+    manifest_file.write_text(f"{json.dumps(manifest, indent=2, sort_keys=True)}\n", encoding="utf-8")
+    print(f"[IcosaUsdVerify] {args.target}: inspection passed; relocated managed execution: {record['managed_relocated_execution']}")
+
+
+if __name__ == "__main__":
+    main()
