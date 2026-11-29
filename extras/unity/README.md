@@ -12,6 +12,8 @@ Implementation of [the cross-platform Unity plan](../../UNITY-PLUGIN-PLAN.md). T
 
 The dependency archive has a pinned SHA-256. Both USD and oneTBB are built statically and embedded into the shared wrapper on desktop/Android. iOS receives separate static archives plus explicit whole-archive linking for USD registrations. oneTBB upstream discourages its static configuration; this project must validate its embedded configuration on every supported platform before release. The namespace of embedded USD is project-specific, but coexistence with other USD plugins is not yet validated.
 
+CI caches installed dependency SDKs by target, hosted-runner image and the complete core/profile input fingerprint. There are no broad fallback cache keys. Cache misses rebuild both dependencies; cache service failures leave the ordinary build available. Wrapper compilation, native tests, symbol checks and managed execution run after restoration. Local partial-step builds remain an explicit developer tool; CI owns cache matching.
+
 ## Current API
 
 1. `UsdRuntime.Initialize(resourceDirectory)` validates the native ABI and registers schema resources. Unity applications normally call `await UsdUnityRuntime.InitializeAsync()` instead.

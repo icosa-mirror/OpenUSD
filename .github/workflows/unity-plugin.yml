@@ -69,8 +69,44 @@ jobs:
         with:
           path: _unity/downloads
           key: unity-oneTBB-${{ hashFiles('extras/unity/build/specification.json') }}
-      - name: Build and stage
-        run: python extras/unity/build/build.py --target ${{ matrix.target }} --jobs 2
+      - name: Identify SDK cache inputs
+        id: sdk-inputs
+        shell: python
+        run: |
+          import os
+          image = os.environ.get('ImageVersion') or f"run-{os.environ['GITHUB_RUN_ID']}"
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print(f'image={image}', file=output)
+      - name: Restore exact dependency SDKs
+        id: sdk-cache
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            _unity/${{ matrix.target }}/tbb
+            _unity/${{ matrix.target }}/usd
+            _unity/${{ matrix.target }}/usd-build/CMakeFiles/*/CMakeCXXCompiler.cmake
+            _unity/sources/oneTBB-2021.12.0
+          key: unity-sdk-v1-${{ matrix.target }}-${{ steps.sdk-inputs.outputs.image }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'pxr/**', 'extras/unity/build/build.py', 'extras/unity/build/specification.json') }}
+      - name: Build dependency SDKs
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: python extras/unity/build/build.py --target ${{ matrix.target }} --jobs 2 --steps tbb usd
+      - name: Save exact dependency SDKs
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            _unity/${{ matrix.target }}/tbb
+            _unity/${{ matrix.target }}/usd
+            _unity/${{ matrix.target }}/usd-build/CMakeFiles/*/CMakeCXXCompiler.cmake
+            _unity/sources/oneTBB-2021.12.0
+          key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
+      - name: Build wrapper and stage
+        env:
+          ICOSA_USD_SDK_CACHE_KEY: ${{ steps.sdk-cache.outputs.cache-primary-key }}
+          ICOSA_USD_SDK_CACHE_HIT: ${{ steps.sdk-cache.outputs.cache-hit }}
+        run: python extras/unity/build/build.py --target ${{ matrix.target }} --jobs 2 --steps wrapper test stage
       - name: Inspect and run supported host checks
         run: python extras/unity/build/verify.py --target ${{ matrix.target }}
       - name: Upload target

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -47,7 +48,7 @@ def normalize_resources(source, destination):
     shutil.copytree(source, destination, dirs_exist_ok=True)
     # Git's checkout EOL settings differ across runners. Resource identity must not.
     for path in destination.rglob("*"):
-        if path.is_file() and path.suffix in (".json", ".usda", ".glslfx", ".mtlx"):
+        if path.is_file() and path.suffix in (".json", ".usda", ".glslfx", ".mtlx", ".txt", ".h", ".cpp", ".py", ".cmake"):
             path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     for path in sorted(destination.rglob("plugInfo.json")):
         # Generated schema plugInfo files may retain '#' comment lines.
@@ -122,7 +123,9 @@ def stage(args):
         "specification_sha256": specification_hash, "resources_id": resource_id,
         "symbols_artifact": f"unity-symbols-{args.target}", "symbols_manifest": "symbols-manifest.json", "symbols": symbol_manifest,
         "toolchain": {"compiler": compiler, "cmake": subprocess.check_output(["cmake", "--version"], text=True).splitlines()[0],
-                      "python": platform.python_version(), "host": platform.platform()},
+                      "python": platform.python_version(), "host": platform.platform(),
+                      "sdk_cache": {"key": os.environ.get("ICOSA_USD_SDK_CACHE_KEY"),
+                                    "hit": os.environ.get("ICOSA_USD_SDK_CACHE_HIT") == "true"}},
         "configuration": SPEC["targets"][args.target], "validation": "build-only",
         "files": [{"path": p.relative_to(output).as_posix(), "sha256": digest(p)}
                   for p in sorted(output.rglob("*")) if p.is_file()]
