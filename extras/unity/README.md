@@ -29,6 +29,17 @@ See `VALIDATION.md` for actual checks and outstanding work, and `package/Documen
 
 For the local Editor check, assemble a diagnostic package, run `python extras/unity/build/unity_smoke.py --package _unity/distribution/package`, and run the generated `_unity/UnitySmoke` project with Unity CLI using `-executeMethod IcosaUsdUnitySmoke.Run`. The build specification records the validation Editor version. The temporary local package reference is ignored by Git. On Windows, ensure the launch process has `ALLUSERSPROFILE` set to `ProgramData` if the surrounding shell omitted it.
 
+## Native debug symbols
+
+CI uploads `unity-symbols-<target>` separately from the native payload and UPM archive. Each symbol manifest records the source revision, runtime-binary SHA-256 and symbol-file checksums; the UPM build manifest embeds these records. Keep symbols from the same run as your package.
+
+1. Windows: linked `IcosaUsd.pdb`, generated from CodeView-bearing objects.
+2. Linux/Android: `libIcosaUsd.so.debug` with compact DWARF line information. Runtime libraries have debug sections removed and a GNU debug link added. Use the matching file with your debugger or LLVM symbolizer.
+3. macOS: per-architecture `libIcosaUsd.dylib.dSYM`, checked against the native UUID. The universal library retains both architecture UUIDs; use the corresponding architecture's symbol artifact.
+4. iOS: static archives retain compact DWARF information and are also available in the symbol artifact. Final addresses are assigned by the application's link. Generate and retain the application/UnityFramework dSYMs from your exported Xcode build; the static inputs are not an already-linked application's dSYM.
+
+Compact line information supports native stack/source lookup. It does not provide full local-variable/type debugging on Unix targets. The common build entry point applies these flags to OpenUSD, oneTBB and the wrapper.
+
 ## Licensing
 
 Original plugin code is Apache-2.0. OpenUSD and oneTBB retain their own terms. Packaging copies their license/notice files into the artifact. No Unity Toolkit implementation code is copied.

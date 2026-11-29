@@ -11,6 +11,44 @@ import subprocess
 import sys
 
 from build import ROOT, SPEC, windows_environment, run
+from package import digest
+from symbols import android_tool
+
+
+def verify_symbols(target, library, configuration, env):
+    symbols = target / "symbols"
+    metadata = json.loads((symbols / "symbols-manifest.json").read_text(encoding="utf-8"))
+    native = json.loads((target / "artifact/manifest.json").read_text(encoding="utf-8"))
+    if metadata["source"] != native["source"] or metadata["binary_sha256"] != digest(library):
+        raise RuntimeError("Debug symbols do not match the staged native payload")
+    if not metadata["files"]:
+        raise RuntimeError("Debug symbol artifact is empty")
+    for entry in metadata["files"]:
+        path = (symbols / entry["path"]).resolve()
+        if not path.is_relative_to(symbols.resolve()) or digest(path) != entry["sha256"]:
+            raise RuntimeError("Debug symbol checksum/path verification failed")
+    os_name = configuration["os"]
+    logs = target / "logs"
+    if os_name == "windows":
+        with (symbols / "IcosaUsd.pdb").open("rb") as pdb:
+            if not pdb.read(32).startswith(b"Microsoft C/C++ MSF"):
+                raise RuntimeError("Invalid linked Windows PDB")
+    elif os_name in ("linux", "android"):
+        readelf = android_tool("llvm-readelf") if os_name == "android" else "readelf"
+        run([readelf, "-S", symbols / "libIcosaUsd.so.debug"], logs / "symbol-sections.log", env)
+        if ".debug_line" not in (logs / "symbol-sections.log").read_text(encoding="utf-8"):
+            raise RuntimeError("ELF symbol artifact has no DWARF line information")
+    elif os_name == "macos":
+        for name, path in (("native", library), ("symbols", symbols / "libIcosaUsd.dylib.dSYM")):
+            run(["xcrun", "dwarfdump", "--uuid", path], logs / f"{name}-uuid.log", env)
+        uuids = [re.findall(r"UUID: ([A-Fa-f0-9-]+)", (logs / f"{name}-uuid.log").read_text(encoding="utf-8"))
+                 for name in ("native", "symbols")]
+        if not uuids[0] or uuids[0] != uuids[1]:
+            raise RuntimeError("macOS dSYM UUID does not match its native binary")
+    elif os_name == "ios":
+        run(["xcrun", "dwarfdump", "--debug-line", symbols / "libIcosaUsd.a"], logs / "static-symbol-lines.log", env)
+        if "Line table" not in (logs / "static-symbol-lines.log").read_text(encoding="utf-8"):
+            raise RuntimeError("iOS static wrapper has no DWARF line information")
 
 
 def main():
@@ -80,6 +118,7 @@ def main():
             metadata = (logs / "apple-platform.log").read_text(encoding="utf-8")
             if not re.search(rf"platform\s+{expected}\s", metadata):
                 raise RuntimeError("Apple consumer has the wrong device/simulator platform")
+    verify_symbols(target, library, configuration, env)
     managed = os_name in ("windows", "linux", "macos")
     if managed:
         project = ROOT / "extras/unity/tests/managed/ManagedSmoke.csproj"
@@ -93,6 +132,7 @@ def main():
         run(["dotnet", relocated / "ManagedSmoke.dll", relocated / "resources", relocated / "roundtrip-é.usdc"],
             logs / "managed-relocated-test.log", env, cwd=relocated)
     record = {"target": args.target, "binary_inspection": "passed",
+              "debug_symbols": "passed",
               "managed_relocated_execution": "passed" if managed else "not-run",
               "unity_editor": "not-run", "il2cpp": "not-run", "physical_device": "not-run"}
     validation_file = artifact / "validation.json"

@@ -79,6 +79,12 @@ jobs:
           name: unity-native-${{ matrix.target }}
           path: _unity/${{ matrix.target }}/artifact
           if-no-files-found: error
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unity-symbols-${{ matrix.target }}
+          path: _unity/${{ matrix.target }}/symbols
+          if-no-files-found: error
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

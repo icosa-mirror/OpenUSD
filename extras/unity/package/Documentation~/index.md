@@ -98,3 +98,9 @@ using (var stage = UsdStage.Create())
 3. Stages and native snapshots have explicit ownership. `UsdStage.Dispose()` closes a stage; `ReadMesh` returns independent managed arrays and closes its temporary native snapshot. Exported Unity objects retain their generated meshes/materials until their owning root is destroyed.
 4. Native operations are serialized; errors belong to the calling thread. Unity object conversion and initialization must run on Unity's main thread. Resource initialization is asynchronous; stage composition and conversion are synchronous.
 5. Preview support covers static polygon data at the selected/default time and literal material values. Native USD composition resolves references during stage loading, but Unity export flattens the resulting scene. Complex shading, textures, instances, animation and skinning need future dedicated adapters.
+
+## 7. Native crash symbols
+
+1. Keep the `unity-symbols-<target>` CI artifacts from the package's build run. Their file hashes and matching native-binary hashes are recorded under each target in `build-manifest.json`.
+2. Windows supplies a PDB; Linux/Android supply split DWARF files; macOS supplies a dSYM for each architecture. Use symbols from the same source/run as the loaded plugin. Unix builds retain compact line information rather than full local-variable/type information.
+3. iOS uses static inputs with DWARF information retained in the archives. Generate and keep your application/UnityFramework dSYMs during the final Xcode link; static inputs do not have the final application's addresses or UUID.

@@ -12,8 +12,9 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 | Managed binding build | Passed, zero warnings | .NET 8 target; no external package dependencies |
 | Managed P/Invoke round trip and UTF-8 | Passed | Windows x64; includes non-ASCII prim and output file names |
 | Android ARM64 / x64 | Compile/link and ELF inspection passed in CI | Run `46260014782`, `001c21e`; NDK 27.2.12479018, API 28, shared C++ runtime, 16 KB LOAD alignment; no device run. Latest mesh/USDZ API also compiled/inspected locally for ARM64 |
-| Linux x64 | CI native and relocated managed execution passed | Run `46260014782`, `001c21e`; prior to mesh API extension |
-| macOS/iOS | CI configuration failed | An Xcode-only setting was incorrectly passed to Ninja; corrected for the next run. No successful Apple binary result yet |
+| Linux x64 | CI native and relocated managed execution passed | Run `46263471785`, `a48689a`; API2 mesh/material/USDZ tests |
+| macOS ARM64 | CI native and relocated managed execution passed | Run `46263471785`, `a48689a`; C-only exports and dependency inspection passed |
+| macOS Intel / iOS | Awaiting completed builds | Prior Apple configuration and iOS dependency-discovery issues corrected; plain iOS link-check consumer configured without app-bundle defaults |
 | Relocated Windows native/managed payload | Passed | Separate directory with copied schema resources; no USD/TBB shared-library dependency |
 | Diagnostic UPM package in Unity Editor | Passed | Unity 6000.3.18f1 Windows x64; mesh API2, concave polygon, material subsets, indexed UVs, normals/winding, centimetres/Z-up conversion, static round trip and generated-resource cleanup |
 | Windows IL2CPP player build and execution | Passed | Unity 6000.6.0f1, Direct3D11; API2 mesh/material/UV/axis conversion and USDZ export/reopen; exit 0. Separate earlier data-only headless player passed. Not a 6000.3 IL2CPP result |
@@ -21,6 +22,7 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 | Mesh/data API2 and USDZ | Passed in relocated .NET host | Windows x64; parent transforms, metrics, topology, indexed UVs, uniform normals, material subsets, stale-attribute replacement, USDZ reopen and relative layer references |
 | Clean tarball installation | Passed | Fresh Unity 6000.3.18f1 project installed the diagnostic `.tgz`, resolved native importer metadata/resources and passed geometry conversion. Native revision `c08374f`, clean source |
 | Invalid artifact rejection | Passed | Missing targets, dirty source, wrong ABI, changed native payload and escaping artifact path rejected; mixed source revisions also rejected during assembly |
+| Separate Windows symbols | Passed locally | Debug-enabled dependency/core/wrapper rebuild, native test, linked 290,623,488-byte PDB, manifest hashes and relocated .NET round trip passed. Unix symbol profiles await complete platform results |
 
 ## Sample measurements
 
@@ -39,7 +41,7 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 4. The AArch64 syscall register fix from older Android projects already exists at this source base. Only the still-applicable Bionic environment/file-limit and aligned-allocation changes were added.
 5. The installed Unity Android NDK matches the specification's r27c revision. Android target package discovery explicitly searches the target install prefixes outside the NDK sysroot.
 6. Use Unity's `BuildPlayerContext.AddAdditionalPathToStreamingAssets` callback, available in Unity 6.0, for player resource inclusion without changing the application's asset files.
-7. Android API 26 compilation exposed USD's use of Bionic `glob`/`globfree`, available from API 28. Set the initial Android minimum to API 28 rather than introducing a separate glob implementation. Release Android builds explicitly disable NDK-injected debug information to keep intermediates within hosted-runner disk budgets.
+7. Android API 26 compilation exposed USD's use of Bionic `glob`/`globfree`, available from API 28. Set the initial Android minimum to API 28 rather than introducing a separate glob implementation. Full NDK-injected debug information exceeded build budgets in the initial spike; the current profile uses compact line tables and stages a split debug file separately from the runtime library.
 8. Declare Android's shared C++ runtime explicitly in the wrapper's link interface. Windows NDK paths shortened to a compiler name without `++` do not reliably trigger the driver's implicit C++ runtime link.
 9. Unity 6 version-3 native plugin metadata uses a map for platform settings. A real Editor test caught the legacy-list format failing native discovery; the corrected map was verified in the Editor.
 10. The sandbox's launch environment omitted Windows `ALLUSERSPROFILE`; setting it from `ProgramData` for the validation process fixed Package Manager startup. No global environment settings were changed.
@@ -51,6 +53,7 @@ Updated: 2026-11-29. Development snapshot; no package release has been published
 16. macOS shared-wrapper exports are explicitly restricted to the C interface derived from its header. Static USD/oneTBB implementation symbols are not intended as a public API. iOS links static archives into the application; coexistence with other USD/oneTBB integrations remains unverified.
 17. Resource identity uses sorted portable path strings. Identical CI Linux and local Windows payloads exposed `Path`'s different case-ordering rules; restaging both with the corrected ordering produced resource ID `0b2b43003e892994de3a0240410fa124ed29a171ccb8efdca33bbd4604d96dee`.
 18. The iOS CMake smoke target is a plain native link-check executable, with app-bundle defaults disabled. It inherits the static wrapper's whole-archive USD/TBB dependency interface. The actual Unity iOS application uses the package's Xcode build processor.
+19. Native symbol artifacts are part of each platform job: Windows PDB, Unix split DWARF, macOS architecture dSYMs, and iOS symbol-bearing static inputs. Symbol manifests pair exact file hashes with the staged native binary; final iOS application dSYMs belong to the consumer's Xcode link. No release signing configuration is introduced.
 
 ## Outstanding gates
 

@@ -88,6 +88,8 @@ def download_tbb(work):
 def platform_args(target):
     settings = SPEC["targets"][target]
     args = []
+    release_flags = "/O2 /Ob2 /DNDEBUG /Z7" if settings["os"] == "windows" else "-O3 -DNDEBUG -g1" if settings["os"] == "linux" else "-O3 -DNDEBUG -gline-tables-only"
+    args += [f"-DCMAKE_CXX_FLAGS_RELEASE={release_flags}", f"-DCMAKE_C_FLAGS_RELEASE={release_flags}"]
     if settings["os"] in ("macos", "ios"):
         args += [f"-DCMAKE_OSX_ARCHITECTURES={settings['architecture']}",
                  f"-DCMAKE_OSX_DEPLOYMENT_TARGET={settings['deployment_target']}"]
@@ -102,8 +104,7 @@ def platform_args(target):
             raise RuntimeError(f"Expected Android NDK {settings['ndk']}: {ndk}")
         args += [f"-DCMAKE_TOOLCHAIN_FILE={Path(ndk).resolve().as_posix()}/build/cmake/android.toolchain.cmake",
                  f"-DANDROID_ABI={settings['architecture']}", f"-DANDROID_PLATFORM=android-{settings['api']}",
-                 "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                 "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g0", "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0"]
+                 "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"]
     return args
 
 
@@ -125,11 +126,13 @@ def main():
               "-DCMAKE_CXX_STANDARD=17", *platform_args(args.target)]
 
     def configure(name, source, install, options):
+        # oneTBB enables only C++; an explicit C flag would be an unused configuration variable.
+        settings = [value for value in common if name != "tbb" or not value.startswith("-DCMAKE_C_FLAGS_RELEASE=")]
         search_roots = []
         if SPEC["targets"][args.target]["os"] in ("android", "ios"):
             # Target installs sit outside the SDK sysroot. Prefixes below are target-specific.
             search_roots = ["-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF"]
-        run(["cmake", "-S", source, "-B", target / f"{name}-build", *common,
+        run(["cmake", "-S", source, "-B", target / f"{name}-build", *settings,
              f"-DCMAKE_INSTALL_PREFIX={install.as_posix()}", *search_roots, *options], logs / f"{name}-configure.log", env)
         run(["cmake", "--build", target / f"{name}-build", "--parallel", args.jobs],
             logs / f"{name}-build.log", env)

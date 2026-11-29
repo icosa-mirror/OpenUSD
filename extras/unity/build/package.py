@@ -11,6 +11,8 @@ import subprocess
 import tarfile
 import uuid
 
+from symbols import stage_symbols
+
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / "package"
@@ -18,7 +20,8 @@ SPEC = json.loads((HERE / "specification.json").read_text(encoding="utf-8"))
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def specification_digest():
@@ -93,6 +96,16 @@ def stage(args):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if revision.encode("ascii") not in (output / "plugins" / filename).read_bytes():
         raise RuntimeError("Wrapper was built from a different commit; rebuild it before staging")
+    symbol_output = target / "symbols"
+    fresh_directory(symbol_output, args.work_root)
+    stage_symbols(target, SPEC["targets"][args.target], output, symbol_output)
+    shutil.copytree(notices, symbol_output / "notices")
+    symbol_manifest = {"source": revision, "target": args.target, "version": SPEC["package_version"],
+                       "format": SPEC["debug_symbols"][os_name], "binary_sha256": digest(output / "plugins" / filename),
+                       "files": [{"path": p.relative_to(symbol_output).as_posix(), "sha256": digest(p)}
+                                 for p in sorted(symbol_output.rglob("*"), key=lambda p: p.as_posix()) if p.is_file()]}
+    write_json(symbol_output / "symbols-manifest.json", symbol_manifest)
+    write_json(output / "symbols-manifest.json", symbol_manifest)
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
     specification_hash = specification_digest()
     compiler_files = list((target / "usd-build/CMakeFiles").glob("*/CMakeCXXCompiler.cmake"))
@@ -107,6 +120,7 @@ def stage(args):
         "schema": 1, "target": args.target, "source": revision, "dirty": dirty,
         "package": SPEC["package_name"], "version": SPEC["package_version"], "abi": SPEC["abi_version"],
         "specification_sha256": specification_hash, "resources_id": resource_id,
+        "symbols_artifact": f"unity-symbols-{args.target}", "symbols_manifest": "symbols-manifest.json", "symbols": symbol_manifest,
         "toolchain": {"compiler": compiler, "cmake": subprocess.check_output(["cmake", "--version"], text=True).splitlines()[0],
                       "python": platform.python_version(), "host": platform.platform()},
         "configuration": SPEC["targets"][args.target], "validation": "build-only",
