@@ -18,6 +18,9 @@ on:
 
 jobs:
   Validation:
+    # This fork validates its embedded profile with unity-plugin.yml. Upstream's
+    # downstream jobs also require Pixar-only GPU infrastructure.
+    if: github.repository != 'icosa-mirror/OpenUSD'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     outputs:

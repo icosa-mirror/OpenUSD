@@ -1,0 +1,110 @@
+name: Unity plugin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - 'pxr/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'extras/unity/**'
+      - '.github/workflows/unity-plugin.yml'
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'pxr/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'extras/unity/**'
+      - '.github/workflows/unity-plugin.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-plugin-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  native:
+    name: Native ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x64, runner: windows-2022 }
+          - { target: linux-x64, runner: ubuntu-22.04 }
+          - { target: macos-arm64, runner: macos-15 }
+          - { target: macos-x64, runner: macos-15-intel }
+          - { target: ios-arm64, runner: macos-15 }
+          - { target: ios-simulator-arm64, runner: macos-15 }
+          - { target: android-arm64, runner: ubuntu-22.04 }
+          - { target: android-x64, runner: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install build tools
+        run: python -m pip install cmake==3.31.8 ninja==1.11.1.4
+      - name: Select Xcode
+        if: runner.os == 'macOS'
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - name: Select Android NDK
+        if: startsWith(matrix.target, 'android-')
+        shell: bash
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Cache pinned dependency archive
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: _unity/downloads
+          key: unity-oneTBB-${{ hashFiles('extras/unity/build/specification.json') }}
+      - name: Build and stage
+        run: python extras/unity/build/build.py --target ${{ matrix.target }} --jobs 2
+      - name: Inspect and run supported host checks
+        run: python extras/unity/build/verify.py --target ${{ matrix.target }}
+      - name: Upload target
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unity-native-${{ matrix.target }}
+          path: _unity/${{ matrix.target }}/artifact
+          if-no-files-found: error
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unity-logs-${{ matrix.target }}
+          path: _unity/${{ matrix.target }}/logs
+          if-no-files-found: warn
+
+  package:
+    name: Assemble UPM candidate
+    needs: native
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: unity-native-*
+          path: _unity/artifacts
+      - name: Assemble coherent package
+        run: python extras/unity/build/package.py assemble --artifacts _unity/artifacts --output _unity/distribution
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unity-upm-candidate
+          path: |
+            _unity/distribution/*.tgz
+            _unity/distribution/*.sha256
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 # OpenUSD for Unity: cross-platform implementation plan
 
-Status: proposed implementation plan; no build or runtime support is claimed by this document.
+Status: implementation in progress. See [the validation record](extras/unity/VALIDATION.md) for actual build/runtime evidence and outstanding gates; this plan does not itself establish platform support.
 
 Prepared: 2026-11-29. Repository: [icosa-mirror/OpenUSD](https://github.com/icosa-mirror/OpenUSD).
 
