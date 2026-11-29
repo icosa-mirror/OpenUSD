@@ -50,10 +50,10 @@ endif()
 
 add_executable(IcosaUsdSmoke tests/native_smoke.cpp)
 target_link_libraries(IcosaUsdSmoke PRIVATE IcosaUsd)
-# On iOS, linking the consumer must retain USD's registration objects too.
+# Static IcosaUsd propagates its whole-archive core/TBB link dependencies.
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    target_link_libraries(IcosaUsdSmoke PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,usd_m>" TBB::tbb "-framework CoreFoundation")
-    set_target_properties(IcosaUsdSmoke PROPERTIES XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
+    # CMake defaults iOS executables to app bundles; this is only a link-check consumer.
+    set_target_properties(IcosaUsdSmoke PROPERTIES MACOSX_BUNDLE FALSE XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
 endif()
 enable_testing()
 if(NOT CMAKE_CROSSCOMPILING)
