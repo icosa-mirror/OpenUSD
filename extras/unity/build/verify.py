@@ -68,10 +68,11 @@ def main():
     managed = os_name in ("windows", "linux", "macos")
     if managed:
         project = ROOT / "extras/unity/tests/managed/ManagedSmoke.csproj"
-        run(["dotnet", "build", project, "--configuration", "Release", "--nologo"], logs / "managed-build.log", env)
+        managed_output = target / "managed-host"
+        run(["dotnet", "build", project, "--configuration", "Release", "--nologo", "--output", managed_output], logs / "managed-build.log", env)
         relocated = target / "relocated"
         relocated.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(project.parent / "bin/Release/net8.0", relocated, dirs_exist_ok=True)
+        shutil.copytree(managed_output, relocated, dirs_exist_ok=True)
         shutil.copy2(library, relocated / library.name)
         shutil.copytree(artifact / "resources", relocated / "resources", dirs_exist_ok=True)
         run(["dotnet", relocated / "ManagedSmoke.dll", relocated / "resources", relocated / "roundtrip-é.usdc"],

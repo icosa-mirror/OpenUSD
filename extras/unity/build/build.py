@@ -134,9 +134,11 @@ def main():
     tbb = target / "tbb"
     usd = target / "usd"
     if "tbb" in args.steps:
+        version = subprocess.check_output(["cmake", "--version"], env=env, text=True).split()[2]
+        compatibility = ["-DCMAKE_POLICY_VERSION_MINIMUM=3.5"] if int(version.split(".")[0]) >= 4 else []
         configure("tbb", download_tbb(work), tbb,
                   ["-DBUILD_SHARED_LIBS=OFF", "-DTBB_TEST=OFF", "-DTBB_STRICT=OFF",
-                   "-DTBBMALLOC_BUILD=OFF", "-DTBB_ENABLE_IPO=OFF", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"])
+                   "-DTBBMALLOC_BUILD=OFF", "-DTBB_ENABLE_IPO=OFF", *compatibility])
     if "usd" in args.steps:
         disabled = ["PXR_ENABLE_PYTHON_SUPPORT", "PXR_BUILD_TESTS", "PXR_BUILD_EXAMPLES",
                     "PXR_BUILD_TUTORIALS", "PXR_BUILD_USD_TOOLS", "PXR_BUILD_IMAGING",
