@@ -1,0 +1,45 @@
+--- a/Native~/CMakeLists.txt
++++ b/Native~/CMakeLists.txt
+@@ -3,0 +4 @@
++option(RUSD_ENABLE_DRACO_EXPORT "Link the patched optional USD Draco writer" ON)
+@@ -199,0 +201 @@
++        RUSD_ENABLE_DRACO_EXPORT=$<BOOL:${RUSD_ENABLE_DRACO_EXPORT}>
+@@ -250 +252,6 @@
+-        target_link_libraries(UnityUSDToolkitNative PRIVATE "${_target_name}")
++        get_target_property(_RUSD_USD_TYPE "${_target_name}" TYPE)
++        if(_RUSD_USD_TYPE STREQUAL "STATIC_LIBRARY")
++            target_link_libraries(UnityUSDToolkitNative PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,${_target_name}>")
++        else()
++            target_link_libraries(UnityUSDToolkitNative PRIVATE "${_target_name}")
++        endif()
+--- a/Native~/src/UsdExporter.cpp
++++ b/Native~/src/UsdExporter.cpp
+@@ -154,0 +155 @@
++#if RUSD_ENABLE_DRACO_EXPORT
+@@ -167,0 +169 @@
++#endif
+@@ -8605,0 +8608,4 @@
++#if !RUSD_ENABLE_DRACO_EXPORT
++    SetError(context, "Draco export is not enabled in this OpenUSD SDK.");
++    return false;
++#else
+@@ -8774,0 +8781 @@
++#endif
+--- a/Runtime/UsdExporter.cs
++++ b/Runtime/UsdExporter.cs
+@@ -0,0 +1 @@
++#define USD_TOOLKIT_EMBEDDED_CORE
+@@ -1633,0 +1635,4 @@
++#if USD_TOOLKIT_EMBEDDED_CORE
++                // Our SDK isolates USD plugin discovery from other USD installations.
++                Environment.SetEnvironmentVariable("ICOSA_USD_PLUGINPATH", info.PluginPathEnvironmentValue);
++#else
+@@ -1634,0 +1640 @@
++#endif
+@@ -1676,0 +1683,4 @@
++#if USD_TOOLKIT_EMBEDDED_CORE
++            // The custom wrapper embeds static OpenUSD/TBB; no separate DLLs are shipped.
++            if (hasToolkitDll)
++#else
+@@ -1677,0 +1688 @@
++#endif
