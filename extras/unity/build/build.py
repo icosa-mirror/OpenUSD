@@ -85,8 +85,7 @@ def platform_args(target):
     args = []
     if settings["os"] in ("macos", "ios"):
         args += [f"-DCMAKE_OSX_ARCHITECTURES={settings['architecture']}",
-                 f"-DCMAKE_OSX_DEPLOYMENT_TARGET={settings['deployment_target']}",
-                 "-DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO"]
+                 f"-DCMAKE_OSX_DEPLOYMENT_TARGET={settings['deployment_target']}"]
     if settings["os"] == "ios":
         args += ["-DCMAKE_SYSTEM_NAME=iOS", f"-DCMAKE_OSX_SYSROOT={settings['sdk']}"]
     if settings["os"] == "android":
