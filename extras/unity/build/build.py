@@ -45,10 +45,15 @@ def windows_environment():
 
 
 def run(command, log_path, env, cwd=ROOT):
+    command = list(map(str, command))
+    # Windows CreateProcess does not use the child's PATH to resolve the program.
+    executable = shutil.which(command[0], path=env.get("PATH", env.get("Path")))
+    if executable:
+        command[0] = executable
     log_path.parent.mkdir(parents=True, exist_ok=True)
     print(f"[IcosaUsd] {log_path.stem}: {' '.join(map(str, command[:5]))}", flush=True)
     with log_path.open("w", encoding="utf-8") as log:
-        result = subprocess.run(list(map(str, command)), cwd=cwd, env=env,
+        result = subprocess.run(command, cwd=cwd, env=env,
                                 stdout=log, stderr=subprocess.STDOUT, check=False)
     output = log_path.read_text(encoding="utf-8", errors="replace")
     if result.returncode or "Manually-specified variables were not used" in output:
