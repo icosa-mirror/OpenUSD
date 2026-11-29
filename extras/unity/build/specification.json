@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "package_name": "org.icosa.openusd",
-  "package_version": "0.1.0-preview.1",
-  "abi_version": 1,
+  "package_version": "0.1.0-preview.2",
+  "abi_version": 2,
   "upstream_base": "72d7fe3b8e67828e8d8f1d7c80ffe22b1536a16c",
   "source_policy": "Integration snapshot; not an upstream released OpenUSD version",
   "unity_minimum": "6000.0",

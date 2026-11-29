@@ -4,7 +4,7 @@ using System;
 namespace Icosa.OpenUsd
 {
     /// <summary>A synchronous USD stage. Dispose deterministically; do not mutate it concurrently.</summary>
-    public sealed class UsdStage : IDisposable
+    public sealed partial class UsdStage : IDisposable
     {
         private ulong handle;
         private UsdStage(ulong value) { handle = value; }

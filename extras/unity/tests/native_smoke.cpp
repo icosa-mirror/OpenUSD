@@ -2,6 +2,7 @@
 #include "icosa_usd.h"
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <vector>
 
 static bool check(IcosaUsdStatus status, const char* operation) {
@@ -15,9 +16,10 @@ static bool check(IcosaUsdStatus status, const char* operation) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 3 || IcosaUsd_GetAbiVersion() != 1) return 2;
-    if (!check(IcosaUsd_Initialize(argv[1]), "initialize") ||
-        !check(IcosaUsd_Initialize(argv[1]), "repeat initialize")) return 1;
+    if (argc != 3 || IcosaUsd_GetAbiVersion() != 2) return 2;
+    auto temporary = std::filesystem::absolute(std::filesystem::u8path(argv[2])).parent_path().u8string();
+    if (!check(IcosaUsd_Initialize(argv[1], temporary.c_str()), "initialize") ||
+        !check(IcosaUsd_Initialize(argv[1], temporary.c_str()), "repeat initialize")) return 1;
     IcosaUsdStage stage = 0;
     if (!check(IcosaUsd_StageCreate(&stage), "create") ||
         !check(IcosaUsd_DefinePrim(stage, "/World", "Xform"), "define") ||

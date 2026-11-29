@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Icosa.OpenUsd
 {
-    internal static class NativeMethods
+    internal static partial class NativeMethods
     {
 #if UNITY_IOS && !UNITY_EDITOR
         internal const string Library = "__Internal";
@@ -13,7 +13,7 @@ namespace Icosa.OpenUsd
         internal const string Library = "IcosaUsd";
 #endif
         internal const int BufferTooSmall = 1;
-        internal const uint AbiVersion = 1;
+        internal const uint AbiVersion = 2;
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern uint IcosaUsd_GetAbiVersion();
@@ -22,7 +22,7 @@ namespace Icosa.OpenUsd
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int IcosaUsd_GetLastError([Out] byte[] buffer, uint capacity, out uint required);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int IcosaUsd_Initialize(byte[] resourceDirectory);
+        internal static extern int IcosaUsd_Initialize(byte[] resourceDirectory, byte[] temporaryDirectory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int IcosaUsd_StageCreate(out ulong stage);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

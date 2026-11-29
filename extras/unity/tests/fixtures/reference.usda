@@ -1,0 +1,12 @@
+#usda 1.0
+# SPDX-License-Identifier: Apache-2.0
+(
+    defaultPrim = "Referenced"
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+def Xform "Referenced" (
+    prepend references = @geometry.usda@</World>
+)
+{
+}

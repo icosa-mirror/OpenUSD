@@ -9,5 +9,7 @@
   <ItemGroup>
     <Compile Include="../../package/Runtime/Bindings/*.cs" />
     <Compile Include="Program.cs" />
+    <Content Include="../fixtures/geometry.usda" Link="geometry.usda" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../fixtures/reference.usda" Link="reference.usda" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
