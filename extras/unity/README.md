@@ -17,14 +17,15 @@ The dependency archive has a pinned SHA-256. Both USD and oneTBB are built stati
 1. `UsdRuntime.Initialize(resourceDirectory)` validates the native ABI and registers schema resources. Unity applications normally call `await UsdUnityRuntime.InitializeAsync()` instead.
 2. `UsdStage.Create()` / `UsdStage.Open(path)` return disposable stage handles.
 3. `DefinePrim`, `GetPrimType`, and `GetPrimPaths` provide the initial schema/stage operations.
-4. `Export(path)` writes a flattened `.usda` or `.usdc` snapshot. Composition-preserving saving and USDZ creation are not implemented yet. USDZ opening uses USD's normal file-format support.
-5. Operations are synchronous and serialized. Dispose stages explicitly; the native registry has process lifetime. Initialize from one resource root for the lifetime of a process.
+4. `ReadMesh`, `WriteMesh`, `SetTransform`, and material authoring expose copied mesh data through ABI 2. `UsdSceneConversion` separately converts static polygon meshes and literal PreviewSurface values to/from Unity.
+5. `Export(path)` writes a flattened `.usda`/`.usdc` snapshot or a `.usdz` using OpenUSD's packager. Relative-reference and USDZ round trips are tested. Composition-preserving saving is outside the current interface.
+6. Operations are synchronous and serialized. Dispose stages explicitly; the native registry has process lifetime. Initialize from one resource root and writable temporary directory for the lifetime of a process.
 
 The Unity build processor includes resources through Unity's additional StreamingAssets API. It does not copy files into or delete files from the user's `Assets` tree. Android extracts checksummed files to a resource-version directory under persistent data before native initialization. Desktop and iOS read the staged resources directly.
 
 ## Validation
 
-See `VALIDATION.md` for actual checks and outstanding work. Native consumer tests, plain .NET binding tests, Unity Editor checks, IL2CPP builds, and physical-device execution are separate results. Mesh conversion, CI publication, and a public release are still implementation work.
+See `VALIDATION.md` for actual checks and outstanding work, and `package/Documentation~/index.md` for usage and conversion limits. Native consumer tests, plain .NET binding tests, Unity Editor checks, IL2CPP builds, and physical-device execution are separate results. The complete platform matrix and a public release remain gated on validation.
 
 For the local Editor check, assemble a diagnostic package, run `python extras/unity/build/unity_smoke.py --package _unity/distribution/package`, and run the generated `_unity/UnitySmoke` project with Unity CLI using `-executeMethod IcosaUsdUnitySmoke.Run`. The build specification records the validation Editor version. The temporary local package reference is ignored by Git. On Windows, ensure the launch process has `ALLUSERSPROFILE` set to `ProgramData` if the surrounding shell omitted it.
 

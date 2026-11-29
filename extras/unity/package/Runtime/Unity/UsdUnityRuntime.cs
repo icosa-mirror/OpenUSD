@@ -63,7 +63,8 @@ namespace Icosa.OpenUsd.Unity
                     throw new InvalidDataException($"USD resource is missing or changed: {entry.path}");
             }
 #endif
-            UsdRuntime.Initialize(root);
+            Directory.CreateDirectory(Application.temporaryCachePath);
+            UsdRuntime.Initialize(root, Application.temporaryCachePath);
             Debug.Log($"[IcosaUsd] Initialized {UsdRuntime.BuildInfo}");
         }
 

@@ -1,11 +1,14 @@
 {
   "name": "org.icosa.openusd",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "displayName": "Icosa OpenUSD",
   "description": "Native OpenUSD stage access and Unity conversion for desktop, iOS and Android. Preview; see validation records for tested targets.",
   "unity": "6000.0",
   "license": "SEE LICENSE.md",
   "author": {"name": "Icosa"},
   "dependencies": {"com.unity.modules.unitywebrequest": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0"},
-  "samples": [{"displayName": "Minimal Stage", "description": "Initialize USD, create an Xform, save and reopen a stage.", "path": "Samples~/MinimalStage"}]
+  "samples": [
+    {"displayName": "Minimal Stage", "description": "Initialize USD, create an Xform, save and reopen a stage.", "path": "Samples~/MinimalStage"},
+    {"displayName": "Static Mesh Round Trip", "description": "Author a quad, import a Unity mesh, and export a USDZ package.", "path": "Samples~/StaticMeshRoundTrip"}
+  ]
 }
