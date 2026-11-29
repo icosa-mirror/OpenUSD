@@ -14,7 +14,7 @@ This repository supplies the native backbone for downstream integrations, includ
 
 ## Consumption
 
-1. Extract into a target-specific directory. Layout: usd/, tbb/, notices/, README.md, sdk-manifest.json. Android also includes runtime/libc++_shared.so.
+1. Extract into a target-specific directory. Layout: usd/, tbb/, notices/, README.md, sdk-manifest.json. Android also includes runtime/libc++_shared.so and the NDK runtime notices.
 2. Configure CMAKE_PREFIX_PATH with both <sdk>/usd and <sdk>/tbb. Find Threads and pxr, then link usd_m with whole-archive retention and TBB::tbb. See the standalone example in extras/unity/sdk-consumer.
 3. This is a C++ SDK profile, not a stable cross-version ABI. Build downstream native wrappers against these exact headers/libraries and a compatible target toolchain. An SDK archive cannot replace a finished wrapper DLL.
 4. Register <sdk>/usd/lib/usd explicitly with PlugRegistry, or set **ICOSA_USD_PLUGINPATH** before USD initializes. PXR_PLUGINPATH_NAME is not this SDK's configured variable.

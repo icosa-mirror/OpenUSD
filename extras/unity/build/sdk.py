@@ -104,6 +104,9 @@ def main():
             raise RuntimeError(f"Missing C++ runtime in the pinned Android NDK: {runtime}")
         (sdk / "runtime").mkdir()
         shutil.copy2(runtime, sdk / "runtime/libc++_shared.so")
+        ndk = Path(os.environ.get("ANDROID_NDK_ROOT") or os.environ["ANDROID_NDK_HOME"])
+        for name in ("NOTICE", "NOTICE.toolchain"):
+            shutil.copy2(ndk / name, notices / f"AndroidNDK-{name}")
     compiler = {}
     compiler_files = list((target / "usd-build/CMakeFiles").glob("*/CMakeCXXCompiler.cmake"))
     if len(compiler_files) != 1:
