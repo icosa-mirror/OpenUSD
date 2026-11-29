@@ -39,9 +39,15 @@ def main():
         command = [readelf, "-W", "-h", "-l", "-d", "--dyn-syms", str(library)]
     run(command, logs / "binary-inspection.log", env)
     report = (logs / "binary-inspection.log").read_text(encoding="utf-8", errors="replace")
-    for name in ("IcosaUsd_GetAbiVersion", "IcosaUsd_Initialize", "IcosaUsd_StageOpen", "IcosaUsd_StageExport"):
+    header = (ROOT / "extras/unity/native/include/icosa_usd.h").read_text(encoding="utf-8")
+    functions = re.findall(r"^ICOSA_USD_API .*?\b(IcosaUsd_\w+)\(", header, re.MULTILINE)
+    for name in functions:
         if name not in report:
             raise RuntimeError(f"Missing exported C interface function: {name}")
+    if os_name == "windows":
+        dependencies = re.findall(r"^\s+([\w.-]+\.dll)\s*$", report, re.MULTILINE | re.IGNORECASE)
+        if any("usd" in name.lower() or "tbb" in name.lower() for name in dependencies):
+            raise RuntimeError(f"Unexpected non-embedded USD/TBB dependency: {dependencies}")
     if os_name in ("linux", "android"):
         machine = re.search(r"Machine:\s*(.+)", report)
         expected = "AArch64" if configuration["architecture"] == "arm64-v8a" else "X86-64"
@@ -59,6 +65,15 @@ def main():
         arches = (logs / "architectures.log").read_text(encoding="utf-8")
         if configuration["architecture"] not in arches:
             raise RuntimeError("Apple binary does not contain the expected architecture")
+        if os_name == "macos":
+            run(["otool", "-L", library], logs / "dependencies.log", env)
+            dependencies = (logs / "dependencies.log").read_text(encoding="utf-8").splitlines()[2:]
+            if any(re.search(r"lib(?:usd|tbb)", line, re.IGNORECASE) for line in dependencies):
+                raise RuntimeError("Unexpected non-embedded USD/TBB dependency")
+            run(["nm", "-g", "-U", library], logs / "exports.log", env)
+            exports = re.findall(r"\s[ASTDB]\s+(\S+)", (logs / "exports.log").read_text(encoding="utf-8"))
+            if not exports or any(not symbol.startswith("_IcosaUsd_") for symbol in exports):
+                raise RuntimeError("macOS wrapper exports symbols outside the public C interface")
         if os_name == "ios":
             run(["xcrun", "vtool", "-show-build", target / "native/tests/IcosaUsdSmoke"], logs / "apple-platform.log", env)
             expected = "IOSSIMULATOR" if configuration["sdk"] == "iphonesimulator" else "IOS"
