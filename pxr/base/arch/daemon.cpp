@@ -40,7 +40,12 @@ ArchCloseAllFiles(int nExcept, const int* exceptFds)
 
     if (limits.rlim_cur == RLIM_INFINITY)
     {
+#if defined(__ANDROID__)
+        // Bionic does not define the BSD NOFILE fallback.
+        maxfd = 256;
+#else
         maxfd = NOFILE;
+#endif
     }
     else
     {

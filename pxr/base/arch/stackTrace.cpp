@@ -922,7 +922,12 @@ static int
 nonLockingExecv(const char *path, char *const argv[])
 {
 #if defined(ARCH_OS_LINUX)
+#if defined(__ANDROID__)
+     // Bionic exposes the POSIX name, not glibc's private alias.
+     return nonLockingLinux__execve (path, argv, environ);
+#else
      return nonLockingLinux__execve (path, argv, __environ);
+#endif
 #else
      return execv(path, argv);
 #endif
