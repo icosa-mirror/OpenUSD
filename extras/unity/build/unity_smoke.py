@@ -23,6 +23,7 @@ def main():
     (project / "ProjectSettings/ProjectVersion.txt").write_text(
         f"m_EditorVersion: {SPEC['unity_validation_editor']}\n", encoding="utf-8")
     shutil.copy2(ROOT / "extras/unity/tests/unity/SmokeRunner.cs", project / "Assets/Editor/IcosaUsdUnitySmoke.cs")
+    shutil.copy2(ROOT / "extras/unity/tests/unity/IcosaUsdPlayerSmoke.cs", project / "Assets/IcosaUsdPlayerSmoke.cs")
     print(f"[IcosaUsdUnitySmoke] Prepared {project}; local reference stays under ignored _unity/")
 
 
