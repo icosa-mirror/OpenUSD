@@ -244,7 +244,6 @@ pxr_library(tf
         type_Impl.h
 
     PYTHON_PUBLIC_HEADERS
-        py3Compat.h
         pySafePython.h
         pySignatureExt.h
         pyStaticTokens.h
@@ -568,6 +567,9 @@ if(WIN32)
     )
 endif()
 
+pxr_register_test(TfBigRWMutex
+    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testTf TfBigRWMutex"
+)
 pxr_register_test(TfBits
     COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testTf TfBits"
 )

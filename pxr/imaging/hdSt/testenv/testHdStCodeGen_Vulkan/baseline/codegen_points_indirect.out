@@ -23,6 +23,7 @@
 	#define HGI_COMPILER_ATTR_FLATTEN
 	#define HGI_COMPILER_ATTR_DONT_FLATTEN
 #endif
+
 #extension GL_ARB_shader_draw_parameters : require
 int HgiGetBaseVertex() {
   return gl_BaseVertexARB;
@@ -185,6 +186,8 @@ layout(location = 5) out PrimvarData {
   vec3 points;
   vec3 normals;
 } outPrimvars;
+
+// //////// WorkGroup Shared Declarations ////////
 
 // //////// Global Function Definitions ////////
 
@@ -1174,6 +1177,7 @@ bool IsPointSelected(int pointId)
 	#define HGI_COMPILER_ATTR_FLATTEN
 	#define HGI_COMPILER_ATTR_DONT_FLATTEN
 #endif
+
 #extension GL_EXT_fragment_shader_barycentric: require
 #define REF(space,type) inout type
 #define FORWARD_DECL(func_decl) func_decl
@@ -1325,6 +1329,8 @@ layout(location = 5) in PrimvarData {
   vec3 normals;
 } inPrimvars;
 layout(location = 0) out vec4 colorOut;
+
+// //////// WorkGroup Shared Declarations ////////
 
 // //////// Global Function Definitions ////////
 

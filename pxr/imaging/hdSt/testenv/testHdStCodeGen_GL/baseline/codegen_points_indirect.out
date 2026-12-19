@@ -11,6 +11,7 @@
   VERTEX SHADER                                        
 =======================================================
 #version 450
+
 #extension GL_NV_shader_buffer_load : require
 #extension GL_NV_gpu_shader5 : require
 #extension GL_ARB_bindless_texture : require
@@ -142,6 +143,8 @@ uvec2 hd_half4_set(vec4 v) {
 uint hd_VertexID = gl_VertexID;
 uint hd_InstanceID = gl_InstanceID;
 uint hd_BaseInstance = 0;
+
+// //////// WorkGroup Shared Declarations ////////
 
 // //////// Global Function Definitions ////////
 
@@ -1166,6 +1169,7 @@ bool IsPointSelected(int pointId)
   FRAGMENT SHADER                                      
 =======================================================
 #version 450
+
 #extension GL_NV_shader_buffer_load : require
 #extension GL_NV_gpu_shader5 : require
 #extension GL_ARB_bindless_texture : require
@@ -1217,6 +1221,8 @@ struct hgi_dmat3 { double m00, m01, m02,
 // //////// Global Member Declarations ////////
 vec3 hd_BaryCoord = gl_BaryCoordNV;
 uint hd_SampleMaskIn = gl_SampleMaskIn[0];
+
+// //////// WorkGroup Shared Declarations ////////
 
 // //////// Global Function Definitions ////////
 

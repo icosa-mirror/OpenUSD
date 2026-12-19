@@ -60,15 +60,39 @@
     #--------------------------------------------------------------------------
     # geomSubset
     dict(
+        DOC = '''
+            Encodes a subset of a piece of geometry as a set of indices - similar
+            to UsdGeom's GeomSubset. The types are:
+
+            typeFaceSet (corresponds to UsdGeom's GeomSubset face): identifies
+            faces on a Gprim's surface. For a mesh, each index refers to an
+            element of faceVertexCounts of the MeshTopology schema.
+
+            typePointSet (corresponds to UsdGeom's GeomSubset point): each index
+            refers to an element of the points primvar (typically at data source
+            locator primvars:points:primvarValue).
+
+            typeEdgeSet (corresponds to UsdGeom's GeomSubset edge): For a mesh,
+            indicies is a flattened list of pairs of point indices. Each pair
+            identifies the edge connecting the two points.
+
+            typeCurveSet (no correspondence in UsdGeom's GeomSubset): for a
+            basis curves prim, identifies curves. That is, each index refers
+            to an element of curveVertexCounts in the BasisCurvesTopology
+            schema.
+        ''',
+
         SCHEMA_NAME = 'GeomSubset',
         SCHEMA_TOKEN = 'geomSubset',
         MEMBERS = [
+            ('ALL_MEMBERS', '', dict(ADD_LOCATOR = True)),
             ('type', T_TOKEN, {}),
             ('indices', T_INTARRAY, {}),
         ],
 
         STATIC_TOKEN_DATASOURCE_BUILDERS = [ # optional for shared token ds's
-            ('type', ['typeFaceSet', 'typePointSet', 'typeCurveSet']),
+            ('type', ['typeFaceSet', 'typePointSet', 'typeCurveSet',
+                      'typeEdgeSet']),
         ],
         
         ADD_DEFAULT_LOCATOR = True,
@@ -1076,6 +1100,7 @@
         SCHEMA_INCLUDES = ['{{LIBRARY_PATH}}/schemaTypeDefs'],
         MEMBERS = [
             ('ALL_MEMBERS', '', dict(ADD_LOCATOR = True)),
+            ('namespacedSettings', 'HdSampledDataSourceContainerSchema', {}),
             ('passType', T_TOKEN, {}),
             ('renderSource', T_PATH, {}),
         ],
@@ -1332,7 +1357,7 @@
             ('plateVisibility', T_TOKEN, {}),
         ],
         STATIC_TOKEN_DATASOURCE_BUILDERS = [ # optional for shared token ds's
-            ('plateVisibility', ['all', 'solo', 'none']),
+            ('plateVisibility', ['all', 'solo', 'mute']),
         ],
     ),
 
@@ -1606,18 +1631,47 @@
         SCHEMA_NAME = 'Selection',
         SCHEMA_INCLUDES = ['{{LIBRARY_PATH}}/schemaTypeDefs'],
         MEMBERS = [
-            ('fullySelected', T_BOOL,
+            ('includeNamespaceDescendants', T_BOOL,
              dict(DOC = '''
-                The (entire) prim is selected rather than just some of its
-                faces, for example. A future version of this schema will include
-                additional data sources to indicate that some faces, edges,
-                vertices of the prim are selected.''')),
+                If true, namespace descendants of this prim are also considered
+                to be selected. If a namespace descendant is an instance (that
+                is a prim with
+                HdInstanceSchema::GetFromParent(dataSource).IsValid()), the
+                client resolving the selection needs to select the respective
+                instance index for the respective prototype and continue
+                namespace traversal from the respective prototype.
+                Vice versa, if a namespace descendant is a prototype root
+                (that is its instancedBy:prototypeRoots data source contains
+                it), it should only be considered selected if the corresponding
+                instancer has no instance locations. Similarly, if a namespace
+                descendant is an instancer, traversal should either continue
+                with its prototypes or stop if the instancer has instance
+                locations.''')),
             ('nestedInstanceIndices', 'HdInstanceIndicesVectorSchema',
              dict(DOC = '''
                 Present if this prim has an instanced by schema pointing
                 to an instancer. Indicates what instances of this prim
                 are selected. For nested instancing, the vector starts with
                 the outer most instancer.''')),
+            ('geomSubset', 'HdGeomSubsetSchema',
+             dict(DOC = '''
+                If defined, only the specified subset such as a subset of
+                vertices is selected rather than the entire prim. Corresponds
+                to elements/edges/points in Hydra 1.0 HdSelection.''')),
+            ('style', T_TOKEN,
+             dict(DOC = '''
+                Style to display the selection. "select" for active selection
+                and "locate" for rollover selection. Corresponds to highlight
+                mode in Hydra 1.0 HdSelection.''')),
+            ('pointColor', T_VEC4F,
+             dict(DOC = '''
+                Special handling for points: a user can specify a color for
+                selected points. The color is in the renderer's working
+                color space.''')),
+        ],
+
+        STATIC_TOKEN_DATASOURCE_BUILDERS = [ # optional for shared token ds's
+            ('style', ['select', 'locate']),
         ],
     ),
 

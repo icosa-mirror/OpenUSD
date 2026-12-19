@@ -7804,17 +7804,12 @@ UsdStage::_GetAssetPathContext(UsdTimeCode time, const UsdAttribute &attr) const
         resultSpecPath =
             resolveInfo._primPathInLayerStack.AppendProperty(attr.GetName());
 
-        // If the active clip has authored time samples, the value will
+        // If the active clip has authored values, the value will
         // come from it (or at least be interpolated from it) so use that
         // clip's layer. Otherwise the value will come from the manifest.
         const bool hasAuthoredValues =
-            (resolveInfo._clipsSourceFormat ==
-                    UsdResolveInfo::_ValueClipsSourceFormat::TimeSamples
-                && activeClip->HasAuthoredTimeSamples(resultSpecPath))
-            ||
-            (resolveInfo._clipsSourceFormat ==
-                    UsdResolveInfo::_ValueClipsSourceFormat::Spline
-                && activeClip->HasField(resultSpecPath, SdfFieldKeys->Spline));
+            clipSet->ClipContainsAuthoredValueForAttribute(
+                activeClip, resultSpecPath);
         resultLayer = hasAuthoredValues ?
             activeClip->GetLayer() : clipSet->manifestClip->GetLayer();
     }
@@ -7921,11 +7916,11 @@ _GetClipLayer(Usd_ClipSetRefPtr const &clipSet,
 {
     const Usd_ClipRefPtr& activeClip = clipSet->GetActiveClip(time);
 
-    // If the active clip has authored time samples, the value will come from it
+    // If the active clip has authored values, the value will come from it
     // (or at least be interpolated from it) so use that clip's layer. Otherwise
     // the value will come from the manifest.
-    const bool hasAuthoredValues = activeClip->HasAuthoredTimeSamples(specPath)
-        || activeClip->HasField(specPath, SdfFieldKeys->Spline);
+    bool hasAuthoredValues =
+        clipSet->ClipContainsAuthoredValueForAttribute(activeClip, specPath);
     return hasAuthoredValues
         ? activeClip->GetLayer() : clipSet->manifestClip->GetLayer();
 };
@@ -8355,11 +8350,9 @@ struct UsdStage::_PropertyStackResolver {
             // come from it (or at least be interpolated from it) so use the
             // property spec from that clip. Otherwise the value will come
             // from the manifest.
-            const bool hasTimeSamples =
-                clipSet->ContainsTimeSamplesForAttribute(specPath);
-            const bool hasAuthoredValues = hasTimeSamples
-                ? activeClip->HasAuthoredTimeSamples(specPath)
-                : activeClip->HasField(specPath, SdfFieldKeys->Spline);
+            const bool hasAuthoredValues =
+                clipSet->ClipContainsAuthoredValueForAttribute(
+                    activeClip, specPath);
             const Usd_ClipRefPtr& sourceClip = 
                 hasAuthoredValues ?
                 activeClip : clipSet->manifestClip;
@@ -9392,22 +9385,21 @@ struct UsdStage::_ResolveInfoResolver
             return false;
         }
 
+        if (!clipSet->ContainsValueForAttribute(specPath)) {
+            return false;
+        }
+
         const SdfLayerOffset offset = clipSet->toStageOffset;
         std::optional<double> localTime;
         if (time) {
             localTime = offset.GetInverse() * time->GetValue();
         }
 
-        const bool hasSpline = clipSet->ContainsSplineForAttribute(specPath);
         double lowerSample, upperSample;
         const bool hasTimeSamples = _HasTimeSamples(
             clipSet, specPath, 
             localTime ? std::addressof(*localTime) : nullptr,
             &lowerSample, &upperSample);
-
-        if (!hasSpline && !hasTimeSamples) {
-            return false;
-        }
 
         if (_SetSource(_resolveInfo, UsdResolveInfoSourceValueClips)) {
             _extraInfo->clipSet = clipSet;
@@ -9894,32 +9886,6 @@ UsdStage::_GetSplineFromResolveInfo(
     return true;
 }
 
-static bool
-_ValueFromClipsMightBeTimeVarying(const Usd_ClipSetRefPtr &clipSet,
-                                  const SdfPath &attrSpecPath)
-{
-    // If there is only one clip active over all time and it has more than one
-    // time sample for the attribute, it might be time varying. Otherwise the
-    // attribute's value must be constant over all time.
-    if (clipSet->valueClips.size() == 1) {
-        if (clipSet->ContainsSplineForAttribute(attrSpecPath)) {
-            // All splines are defined to be possibly time varying.
-            return true;
-        } else {
-            const size_t numTimeSamples = 
-                clipSet->valueClips.front()->GetNumTimeSamplesForPath(
-                    attrSpecPath);
-            return numTimeSamples > 1;
-        }
-    }
-
-    // Since there are multiple clips active across all time, we can't say
-    // for certain whether there are multiple time samples without 
-    // potentially opening every clip. So, we have to report that the value
-    // might be time varying.
-    return true;
-}
-
 bool 
 UsdStage::_ValueMightBeTimeVarying(const UsdAttribute &attr) const
 {
@@ -9973,7 +9939,25 @@ UsdStage::_ValueMightBeTimeVaryingFromResolveInfo(
             }
 
             if (clipSet->ContainsValueForAttribute(specPath)) {
-                return _ValueFromClipsMightBeTimeVarying(clipSet, specPath);
+                if (clipSet->valueClips.size() == 1) {
+                    if (clipSet->ContainsTimeSamplesForAttribute(specPath)) {
+                        // If there is only one clip active over all time and
+                        // it has more than one time sample for the attribute,
+                        // it might be time varying.
+                        const size_t numSamples = clipSet->valueClips
+                            .front()->GetNumTimeSamplesForPath(specPath);
+                        return numSamples > 1;
+                    } else {
+                        // All splines are defined to be possibly time varying.
+                        return true;
+                    }
+                }
+
+                // Since there are multiple clips active across all time, we
+                // can't say for certain whether there are multiple time
+                // samples without potentially opening every clip. So, we have
+                // to report that the value might be time varying.
+                return true;
             }
         }
         

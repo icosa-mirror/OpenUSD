@@ -1377,6 +1377,17 @@ class TestUsdValueClips(unittest.TestCase):
                      [subLayerWithOpinionLayer]])
         self.CheckValue(attr, time=15, expected=500.0)
 
+        # Ensure property stack doesn't fall back to manifest if the attribute
+        # is registered with .timeSamples = {} in the manifest and the attribute
+        # authors time samples in the clip layer.
+        propName = 'x'
+        primPath = Sdf.Path("/ModelWithManifest")
+        model = stage.GetPrimAtPath(primPath)
+        attr = model.GetAttribute(propName)
+        self.assertEqual(attr.GetPropertyStack(5.0),
+                    [clipLayer.GetPropertyAtPath(primPath.AppendProperty(propName)),
+                     subLayerClipIntroLayer.GetPropertyAtPath("/Ref.x")])
+
     def test_SingleClip(self):
         """Verifies behavior with a single clip being applied to a prim"""
         stage = Usd.Stage.Open('singleclip/root.usda')
@@ -2015,6 +2026,33 @@ class TestUsdValueClips(unittest.TestCase):
             self.assertFalse(
                 Sdf.Layer.Find('missingValueInterpolation/clip4.usda'))
 
+        # Check asset-valued attributes, which go through additional
+        # value resolution for path anchoring.
+        del stage
+        stage = Usd.Stage.Open('missingValueInterpolation/rootWithAssets.usda')
+        assetAttrNotInMiddleClips = stage.GetAttributeAtPath(
+            '/Model.assetAttrNotInMiddleClips'
+        )
+        for i in range(0, 8):
+            assetAttrNotInMiddleClips.Get(i)
+            self.assertFalse(
+                Sdf.Layer.Find('missingValueInterpolation/clip2.usda'))
+            self.assertFalse(
+                Sdf.Layer.Find('missingValueInterpolation/clip3.usda'))
+
+        # Check that flattening does not cause blocked clips to open
+        del stage
+        stage = Usd.Stage.Open('missingValueInterpolation/rootWithAssets.usda')
+        _ = stage.Flatten()
+        self.assertTrue(
+            Sdf.Layer.Find('missingValueInterpolation/clip1.usda'))
+        self.assertFalse(
+            Sdf.Layer.Find('missingValueInterpolation/clip2.usda'))
+        self.assertFalse(
+            Sdf.Layer.Find('missingValueInterpolation/clip3.usda'))
+        self.assertTrue(
+            Sdf.Layer.Find('missingValueInterpolation/clip4.usda'))
+
     def test_InterpolateMissingClipValuesWithFallbacksInManifest(self):
         """Tests that interpolation for missing clip values will be
         skipped for attributes with a fallback value declared in the
@@ -2496,6 +2534,25 @@ class TestUsdValueClips(unittest.TestCase):
             with self.assertRaises(Tf.ErrorException) as e:
                 model.SetClipTemplateStride(0, clipSetName)
 
+    def test_GetClipSetsWithoutSpecInEditTarget(self):
+        """Tests that Usd.ClipsAPI.GetClipSets returns an empty list op
+        when the current edit target has no spec for the prim."""
+        stage = Usd.Stage.CreateInMemory('TestGetClipSets.usda')
+
+        prim = stage.DefinePrim('/Model')
+        model = Usd.ClipsAPI(prim)
+
+        clipSets = Sdf.StringListOp.CreateExplicit(['my_clip_set'])
+        model.SetClipSets(clipSets)
+        self.assertEqual(model.GetClipSets(), clipSets)
+
+        # The session layer has no spec for /Model, so there is no clip
+        # sets list op to return from that edit target.
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            self.assertEqual(model.GetClipSets(), Sdf.StringListOp())
+
+        self.assertEqual(model.GetClipSets(), clipSets)
+
     def test_ClipTimesBracketingTimeSamplePrecision(self):
         stage = Usd.Stage.Open('precision/root.usda')
         prim = stage.GetPrimAtPath('/World/fx/Particles_Splash/points')
@@ -2609,6 +2666,14 @@ class TestUsdValueClips(unittest.TestCase):
         self.assertEqual(inManifestNotInClip.GetTimeSamplesInInterval(
             Gf.Interval.GetFullInterval()), [0.0, 1.0, 2.0, 3.0])
         self.CheckTimeSamples(inManifestNotInClip)
+
+        # This attribute is in the manifest and in the clip, but isn't
+        # declared outside of the clipSet in the reference. The
+        # attribute does not exist, because clips do not contribute
+        # topology.
+        prim = stage.GetPrimAtPath("/WithManifestClip")
+        inManifestAndInClipNotInRef = prim.GetAttribute('inManifestAndInClipNotInRef')
+        self.assertFalse(inManifestAndInClipNotInRef.IsValid())
 
     def test_ClipManifestFallback(self):
         """Verifies fallback values from manifest when a clip does not

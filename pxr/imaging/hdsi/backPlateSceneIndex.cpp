@@ -14,14 +14,17 @@
 #include "pxr/imaging/hd/primvarsSchema.h"
 #include "pxr/imaging/hd/schemaTypeDefs.h"
 #include "pxr/imaging/hd/tokens.h"
+#include "pxr/imaging/hd/visibilitySchema.h"
 #include "pxr/imaging/hd/xformSchema.h"
 
 #include "pxr/base/tf/diagnostic.h"
 #include "pxr/base/tf/token.h"
 #include "pxr/base/vt/typeHeaders.h"
 
-#include <vector>
 PXR_NAMESPACE_OPEN_SCOPE
+
+TF_DEFINE_PUBLIC_TOKENS(HdsiBackPlateSceneIndexTokens,
+    HDSI_BACK_PLATE_SCENE_INDEX_TOKENS);
 
 TF_DEFINE_PRIVATE_TOKENS(_backPlatePrimsTokens,
     (mesh)
@@ -195,8 +198,18 @@ HdsiBackPlateSceneIndex::_GetMeshOrMaterialSiPrim(
     HdContainerDataSourceHandle cameraDs = 
         _GetInputSceneIndex()->GetPrim(cameraPrimPath).dataSource;
     if (plateChildType == _backPlatePrimsTokens->mesh) {
-        return {HdPrimTypeTokens->mesh, _BuildMeshPrimDataSource(
-            plateInstancePath, instanceName, cameraDs)};
+        HdContainerDataSourceHandle meshDS = _BuildMeshPrimDataSource(
+            plateInstancePath, instanceName, cameraDs);
+        HdContainerDataSourceHandle visibilityDS = 
+            HdRetainedContainerDataSource::New(
+                HdVisibilitySchema::GetSchemaToken(),
+                HdVisibilitySchema::Builder()
+                    .SetVisibility(
+                        _VisibilityDataSource::New(instanceName, cameraDs))
+                    .Build()
+        );
+        return {HdPrimTypeTokens->mesh, HdOverlayContainerDataSource::New(
+            {visibilityDS, meshDS})};
     }
     if (plateChildType == _backPlatePrimsTokens->material) {
         return {HdPrimTypeTokens->material,
@@ -363,7 +376,8 @@ HdsiBackPlateSceneIndex::_DirtyBackPlateChildren(
         HdDataSourceLocatorSet meshDirtyLocators({
             HdMaterialSchema::GetDefaultLocator(),
             HdPrimvarsSchema::GetDefaultLocator(),
-            HdXformSchema::GetDefaultLocator()
+            HdXformSchema::GetDefaultLocator(),
+            HdVisibilitySchema::GetDefaultLocator()
         });
         meshDirtyLocators.insert(_GetAdditionalDirtyLocators());
         dirtiedBackPlatePrims->push_back({
@@ -508,8 +522,9 @@ HdsiBackPlateSceneIndex::_PrimsDirtied(
             entry.dirtyLocators.Intersects(
                 HdXformSchema::GetDefaultLocator()) ||
             entry.dirtyLocators.Intersects(
+                HdVisibilitySchema::GetDefaultLocator()) ||
+            entry.dirtyLocators.Intersects(
                 _GetAdditionalDirtyLocators())) {
-            
             // XXX Here too we end up querying the prim.
             _DirtyBackPlateChildren(
                 entry.primPath,

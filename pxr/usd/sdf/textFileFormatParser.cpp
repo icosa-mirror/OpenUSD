@@ -1246,7 +1246,9 @@ struct TextParserAction<PathRef>
                 in.string().length(),
                 1);
 
-            SdfPath path = SdfPath(pathStr);
+            // Check for an empty path, <>, rather than constructing
+            // SdfPath(""), which warns.
+            SdfPath path = pathStr.empty() ? SdfPath() : SdfPath(pathStr);
             if (!context.seenFirstRelocatesPath)
             {
                 // this is the first relocates path 
@@ -1321,13 +1323,15 @@ struct TextParserAction<PathRef>
                 in.string().length(),
                 1);
 
-            SdfPath path = SdfPath(pathStr);
-            if (path.IsEmpty())
+            // An empty path, <>, targets the defaultPrim.  Check the string
+            // rather than constructing SdfPath(""), which warns.
+            if (pathStr.empty())
             {
                 context.savedPath = SdfPath::EmptyPath();
             }
             else
             {
+                SdfPath path = SdfPath(pathStr);
                 if (!path.IsPrimPath())
                 {
                     std::string errorMessage = "'" +
@@ -1370,7 +1374,8 @@ struct TextParserAction<AssetRef>
                 std::string errorMessage =
                     "Reference / payload asset path must not be empty. If this "
                     "is intended to be an internal reference / payload, "
-                    "remove the '@' delimiters.";
+                    "remove the '@' delimiters.  To target the defaultPrim "
+                    "of the root layer, use <>.";
                 Sdf_TextFileFormatParser_Err(
                     context,
                     in.input(),
@@ -2406,6 +2411,7 @@ struct TextParserAction<KeywordSpline>
             throw PEGTL_NS::parse_error(errorMessage, in);
         }
         context.splineKnotMap.clear();
+        context.splineLegacyLoopingValid = false;
         _PushContext(context, 
                      Sdf_TextParserCurrentParsingContext::SplineValues);
         // Assume we will get a SplineKnotItem, and if we get other SplineItem
@@ -2572,7 +2578,7 @@ struct TextParserAction<SplineLoopItemProtoStart>
     {
         const std::pair<bool, Sdf_ParserHelpers::Value> result =
             _HelperGetNumericValueFromString(in, context);
-        context.splineLoopItem[0] = result.second.Get<double>();
+        context.splineLegacyLoopItem[0] = result.second.Get<double>();
     }
 };
 
@@ -2584,7 +2590,7 @@ struct TextParserAction<SplineLoopItemProtoEnd>
     {
         const std::pair<bool, Sdf_ParserHelpers::Value> result =
             _HelperGetNumericValueFromString(in, context);
-        context.splineLoopItem[1] = result.second.Get<double>();
+        context.splineLegacyLoopItem[1] = result.second.Get<double>();
     }
 };
 
@@ -2596,7 +2602,7 @@ struct TextParserAction<SplineLoopItemNumPreLoops>
     {
         const std::pair<bool, Sdf_ParserHelpers::Value> result =
             _HelperGetNumericValueFromString(in, context);
-        context.splineLoopItem[2] = result.second.Get<double>();
+        context.splineLegacyLoopItem[2] = result.second.Get<double>();
     }
 };
 
@@ -2608,7 +2614,7 @@ struct TextParserAction<SplineLoopItemNumPostLoops>
     {
         const std::pair<bool, Sdf_ParserHelpers::Value> result =
             _HelperGetNumericValueFromString(in, context);
-        context.splineLoopItem[3] = result.second.Get<double>();
+        context.splineLegacyLoopItem[3] = result.second.Get<double>();
     }
 };
 
@@ -2620,7 +2626,7 @@ struct TextParserAction<SplineLoopItemValueOffset>
     {
         const std::pair<bool, Sdf_ParserHelpers::Value> result =
             _HelperGetNumericValueFromString(in, context);
-        context.splineLoopItem[4] = result.second.Get<double>();
+        context.splineLegacyLoopItem[4] = result.second.Get<double>();
     }
 };
 
@@ -2637,12 +2643,19 @@ struct TextParserAction<KeywordLoop>
             _PopContext(context);
         }
 
-        if (context.parsingContext.back() == 
+        if (context.parsingContext.back() ==
                 Sdf_TextParserCurrentParsingContext::SplinePostExtrapItem ||
             context.parsingContext.back() ==
-                Sdf_TextParserCurrentParsingContext::SplinePreExtrapItem) {
+                Sdf_TextParserCurrentParsingContext::SplinePreExtrapItem)
+        {
             _PushContext(context,
                      Sdf_TextParserCurrentParsingContext::SplineKeywordLoop);
+        } else {
+            // We've encountered a "loop" keyword that's not part of an
+            // extrapolation looping definition. Reset the legacy inner looping
+            // parameters.
+            context.splineLegacyLoopItem = {};
+            context.splineLegacyLoopingValid = false;
         }
     }
 };
@@ -2653,8 +2666,8 @@ struct TextParserAction<SplineLoopItem>
     template <class Input>
     static void apply(const Input& in, Sdf_TextParserContext& context)
     {
-        const double numPreLoops = context.splineLoopItem[2];
-        const double numPostLoops = context.splineLoopItem[3];
+        const double numPreLoops = context.splineLegacyLoopItem[2];
+        const double numPostLoops = context.splineLegacyLoopItem[3];
         if (std::trunc(numPreLoops) != numPreLoops
                 || std::trunc(numPostLoops) != numPostLoops) {
             std::string errorMessage =
@@ -2667,19 +2680,25 @@ struct TextParserAction<SplineLoopItem>
             throw PEGTL_NS::parse_error(errorMessage, in);
         }
 
-        // Do not generate compiler warnings for the deprecated inner looping
-        // methods
-        ARCH_PRAGMA_PUSH
-        ARCH_PRAGMA_DEPRECATED
-        TsLoopParams lp;
-        lp.protoStart = context.splineLoopItem[0];
-        lp.protoEnd = context.splineLoopItem[1];
-        lp.numPreLoops = context.splineLoopItem[2];
-        lp.numPostLoops = context.splineLoopItem[3];
-        lp.valueOffset = context.splineLoopItem[4];
-        context.spline.SetInnerLoopParams(lp);
-        context.splineLoopItem = {};
-        ARCH_PRAGMA_POP
+        // These are syntactically valid but semantically invalid
+        // loop values. Only mark the looping valid if it makes
+        // sense semantically.
+        //
+        // Pre and post counts were allowed to be negative, but
+        // were treated as zero. Now they're passed in unsigned
+        // values so we need to clamp them.
+        //
+        // Get a reference for typing ease.
+        auto& loopItem = context.splineLegacyLoopItem;
+        
+        loopItem[2] = std::max(0.0, loopItem[2]);   // preCount
+        loopItem[3] = std::max(0.0, loopItem[3]);   // postCount
+
+        if (loopItem[1] > loopItem[0] &&            // repeatEnd > repeatStart
+            (loopItem[2] > 0 || loopItem[3] > 0))   // preCount || postCount > 0
+        {
+            context.splineLegacyLoopingValid = true;
+        }
     }
 };
 
@@ -3141,8 +3160,33 @@ struct TextParserAction<SplineValue>
     static void apply(const Input& in, Sdf_TextParserContext& context)
     {
         if (context.splineValid) {
+            // For ease of typing:
+            TsKnotMap& knots = context.splineKnotMap;
+            auto& loopItem = context.splineLegacyLoopItem;
+            
             // Transfer knots to spline.  Don't de-regress on read.
-            if (!context.splineKnotMap.empty()) {
+            if (!knots.empty()) {
+                // Check for legacy inner looping
+                if (context.splineLegacyLoopingValid) {
+                    // Bake out the legacy inner looping in the knot map.
+                    TsTime repeatStart = loopItem[0];
+                    TsTime repeatEnd = loopItem[1];
+                    unsigned int preCount =
+                        static_cast<unsigned int>(loopItem[2]);
+                    unsigned int postCount =
+                        static_cast<unsigned int>(loopItem[3]);
+                    double valueOffset = loopItem[4];
+
+                    // repeatStart must match the time of a knot in order
+                    // for looping will occur.
+                    if (knots.find(repeatStart) != knots.end()) {
+                        // Looks valid, apply it to the knot map.
+                        context.splineKnotMap.RepeatInterval(
+                            repeatStart, repeatEnd,
+                            preCount, postCount,
+                            valueOffset);
+                    }
+                }
                 TsAntiRegressionAuthoringSelector selector(
                         TsAntiRegressionNone);
                 context.spline.SetKnots(context.splineKnotMap);
