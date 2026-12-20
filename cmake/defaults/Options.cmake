@@ -254,11 +254,11 @@ if (${PXR_BUILD_PRMAN_PLUGIN})
     endif()
 endif()
 
-# Error out if user is building monolithic library on windows with draco plugin
-# enabled. This currently results in missing symbols.
-if (${PXR_BUILD_DRACO_PLUGIN} AND ${PXR_BUILD_MONOLITHIC} AND WIN32)
+# The shared Windows monolith does not export the Draco writer. Static
+# consumers link its object code directly and require no DLL exports.
+if (PXR_BUILD_DRACO_PLUGIN AND PXR_BUILD_MONOLITHIC AND WIN32 AND BUILD_SHARED_LIBS)
     message(FATAL_ERROR 
-        "Draco plugin can not be enabled for monolithic builds on Windows")
+        "Draco plugin cannot be enabled for shared monolithic builds on Windows")
 endif()
 
 # Make sure PXR_BUILD_DOCUMENTATION and PXR_ENABLE_PYTHON_SUPPORT are enabled 

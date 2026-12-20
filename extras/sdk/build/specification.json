@@ -13,6 +13,36 @@
     "source_directory": "oneTBB-2021.12.0",
     "linkage": "static"
   },
+  "formats": {
+    "Imath": {
+      "version": "v3.1.12",
+      "url": "https://codeload.github.com/AcademySoftwareFoundation/Imath/zip/refs/tags/v3.1.12",
+      "sha256": "82d8f31c46e73dba92525bea29c4fe077f6a7d3b978d5067a15030413710bf46",
+      "source_directory": "Imath-3.1.12",
+      "license": "LICENSE.md"
+    },
+    "alembic": {
+      "version": "1.8.10",
+      "url": "https://codeload.github.com/alembic/alembic/zip/refs/tags/1.8.10",
+      "sha256": "e7d6792a664a8a46a8b9c3973c729f1799c04ac7ad70c47da562dccac9519425",
+      "source_directory": "alembic-1.8.10",
+      "license": "LICENSE.txt"
+    },
+    "draco": {
+      "version": "1.5.6",
+      "url": "https://codeload.github.com/google/draco/zip/refs/tags/1.5.6",
+      "sha256": "40ed351fbb4ee4e37d84197a3394567c2f6e4b444f693c1fd37c7bdfc961b0ea",
+      "source_directory": "draco-1.5.6",
+      "license": "LICENSE"
+    },
+    "MaterialX": {
+      "version": "v1.39.5",
+      "url": "https://codeload.github.com/AcademySoftwareFoundation/MaterialX/zip/refs/tags/v1.39.5",
+      "sha256": "830b33e96069a69440df175d8ab0951b292893030d825235fbb3b3f846604dda",
+      "source_directory": "MaterialX-1.39.5",
+      "license": "LICENSE"
+    }
+  },
   "targets": {
     "windows-x64": {"os": "windows", "architecture": "x86_64", "runner": "windows-2022"},
     "linux-x64": {"os": "linux", "architecture": "x86_64", "runner": "ubuntu-22.04"},

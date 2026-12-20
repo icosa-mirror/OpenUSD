@@ -142,9 +142,25 @@ def main():
         if not (install / "include").is_dir():
             raise RuntimeError(f"Missing installed dependency SDK: {install}")
         shutil.copytree(install, sdk / name, symlinks=False)
-    resources_id = normalize_resources(target / "usd/lib/usd", sdk / "usd/lib/usd")
+    # Static consumers register one directory. USD installs format plugins in
+    # plugin/usd even when their objects are linked into usd_m.
+    resources = sdk / "usd/lib/usd"
+    for name in ("usdAbc", "usdDraco"):
+        shutil.move(sdk / "usd/plugin/usd" / name, resources / name)
+    resources_id = normalize_resources(target / "usd/lib/usd", resources)
+    # Draco installs host-style CLI binaries even for cross-compiles.
+    for tool in ("draco_decoder", "draco_encoder"):
+        for suffix in ("", ".exe"):
+            (sdk / "usd/bin" / f"{tool}{suffix}").unlink(missing_ok=True)
+    # The static library contains the writer, but upstream omits its header.
+    writer = Path("pxr/usd/plugin/usdDraco/writer.h")
+    (sdk / "usd/include" / writer.parent).mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / writer, sdk / "usd/include" / writer)
     notices = sdk / "notices"
     notices.mkdir()
+    for name, dep in SPEC["formats"].items():
+        source = work / "sources" / dep["source_directory"]
+        shutil.copy2(source / dep["license"], notices / f"{name}-LICENSE.txt")
     for original, name in ((ROOT / "LICENSE.txt", "OpenUSD-LICENSE.txt"),
                            (ROOT / "NOTICE.txt", "OpenUSD-NOTICE.txt"),
                            (work / "sources" / SPEC["tbb"]["source_directory"] / "LICENSE.txt", "oneTBB-LICENSE.txt"),
@@ -181,8 +197,8 @@ def main():
         "specification_sha256": specification_digest(), "configuration": settings,
         "profile": {"usd_linkage": "static-monolithic", "tbb_linkage": "static",
                     "usd_internal_namespace": namespace.group(1), "plugin_path_variable": "PXR_PLUGINPATH_NAME",
-                    "python": False, "imaging": False, "materialx": False, "alembic": False, "draco": False},
-        "dependency": SPEC["tbb"], "resources_id": resources_id,
+                    "python": False, "imaging": False, "materialx": True, "alembic": True, "draco": True},
+        "dependency": SPEC["tbb"], "formats": SPEC["formats"], "resources_id": resources_id,
         "toolchain": {"compiler": compiler, "cmake": subprocess.check_output(["cmake", "--version"], text=True).splitlines()[0],
                       "runner_os": os.environ.get("RUNNER_OS"), "runner_image": os.environ.get("ImageVersion")},
         "sdk_cache": {"key": os.environ.get("OPENUSD_SDK_CACHE_KEY"),
@@ -229,6 +245,7 @@ def main():
     validation = {"source": metadata["source"], "target": args.target, "dirty": dirty,
                   "archive": archive.name, "archive_sha256": archive_hash, "archive_files_sha256": "passed",
                   "relocated_consumer_compile_link": "passed", "desktop_schema_export_reopen": "passed" if desktop else "not-run",
+                  "desktop_format_checks": "passed" if desktop else "not-run",
                   "mobile_platform_inspection": "not-applicable" if desktop else "passed",
                   "device_execution": "not-run"}
     write_json(distribution / "sdk-validation.json", validation)

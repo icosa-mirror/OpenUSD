@@ -3,7 +3,10 @@
 The OpenUSD SDK workflow produces one archive per target for Windows, Linux,
 macOS, iOS and Android. Each contains monolithic static OpenUSD, static oneTBB,
 headers, CMake exports, schema resources, notices and a build manifest.
-Python bindings, imaging and command-line tools are disabled.
+The SDK includes Alembic (Ogawa), Draco, Imath and MaterialX. The static
+Draco writer header is installed at `pxr/usd/plugin/usdDraco/writer.h`.
+MaterialX support covers USD documents and definitions. Imaging, renderers,
+HDF5, Python bindings and USD command-line tools remain disabled.
 
 ## Build locally
 
@@ -18,7 +21,8 @@ python extras/sdk/build/sdk.py --target windows-x64
 
 The second command packages the SDK in _sdk/windows-x64/sdk-distribution,
 verifies the archive after extraction and builds the standalone C++ example
-against the relocated SDK. Desktop jobs run the example. Mobile jobs check
+against the relocated SDK. Desktop jobs export and reopen USD, Alembic and
+Draco geometry and read a MaterialX standard surface definition. Mobile jobs check
 linking and the target binary format. They do not run on a device.
 
 ## Use an archive
@@ -27,7 +31,7 @@ linking and the target binary format. They do not run on a device.
 2. Add both the `usd` and `tbb` directories to `CMAKE_PREFIX_PATH`. See
    extras/sdk/sdk-consumer for linking usd_m with whole-archive retention
    and TBB::tbb.
-3. Ship usd/lib/usd with the application. Call `PlugRegistry::GetInstance().RegisterPlugins`
+3. Ship the complete usd/lib/usd directory, including the format plugins and MaterialX libraries. Call `PlugRegistry::GetInstance().RegisterPlugins`
    with its absolute path and a trailing slash, or set `PXR_PLUGINPATH_NAME`
    before USD initializes.
 4. Preserve the notices. Android includes runtime/libc++_shared.so from
