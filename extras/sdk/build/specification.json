@@ -1,24 +1,11 @@
 {
   "schema": 1,
-  "package_name": "org.icosa.openusd",
-  "package_version": "0.1.0-preview.2",
-  "abi_version": 2,
-  "upstream_base": "72d7fe3b8e67828e8d8f1d7c80ffe22b1536a16c",
+  "upstream_base": "114ff24e4917c914f4d7d9eb413f597e39eb33dd",
   "source_policy": "Integration snapshot; not an upstream released OpenUSD version",
-  "unity_minimum": "6000.0",
-  "unity_validation_editor": "6000.3.18f1",
   "cmake_minimum": "3.27",
   "cmake_ci": "3.31.6",
   "python_ci": "3.12",
-  "dotnet_ci": "8.0.x",
   "xcode_ci": "16.4",
-  "debug_symbols": {
-    "windows": "CodeView Z7 objects and separate linked PDB",
-    "linux": "DWARF level 1, split ELF debug file",
-    "android": "DWARF line tables, split ELF debug file",
-    "macos": "DWARF line tables, separate dSYM",
-    "ios": "DWARF line tables retained in static archives; final application produces dSYMs"
-  },
   "tbb": {
     "version": "2021.12.0",
     "url": "https://codeload.github.com/oneapi-src/oneTBB/zip/refs/tags/v2021.12.0",

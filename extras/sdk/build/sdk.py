@@ -2,6 +2,7 @@
 """Package a native OpenUSD/TBB SDK and verify an independent relocated consumer."""
 import argparse
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,62 @@ import sys
 import tarfile
 
 from build import ROOT, SPEC, platform_args, run, windows_environment
-from package import digest, fresh_directory, normalize_resources, specification_digest, write_json
+
+
+def digest(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def specification_digest():
+    return hashlib.sha256(json.dumps(SPEC, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{json.dumps(value, indent=2, sort_keys=True)}\n", encoding="utf-8", newline="\n")
+
+
+def fresh_directory(path, allowed_root):
+    path = path.resolve()
+    allowed_root = allowed_root.resolve()
+    if path == allowed_root or not path.is_relative_to(allowed_root):
+        raise RuntimeError(f"Refusing to replace output outside its allowed root: {path}")
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir(parents=True)
+
+
+def normalize_resources(source, destination):
+    shutil.copytree(source, destination, dirs_exist_ok=True)
+    # Git's checkout EOL settings differ across runners. Resource identity must not.
+    for path in destination.rglob("*"):
+        if path.is_file() and path.suffix in (".json", ".usda", ".glslfx", ".mtlx", ".txt", ".h", ".cpp", ".py", ".cmake"):
+            path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    for path in sorted(destination.rglob("plugInfo.json")):
+        # Generated schema plugInfo files may retain '#' comment lines.
+        text = "\n".join(line for line in path.read_text(encoding="utf-8").splitlines()
+                         if not line.lstrip().startswith("#"))
+        data = json.loads(text)
+        for plugin in data.get("Plugins", []):
+            # All shipped core plugin objects are linked statically, not loadable DSOs.
+            plugin["LibraryPath"] = ""
+            for key in ("Root", "ResourcePath"):
+                if Path(plugin.get(key, "")).is_absolute():
+                    raise RuntimeError(f"Non-relocatable plugin resource: {path}")
+        write_json(path, data)
+    # WindowsPath ordering folds case; POSIX ordering does not. Hash one portable order.
+    files = [{"path": p.relative_to(destination).as_posix(), "sha256": digest(p)}
+             for p in sorted(destination.rglob("*"), key=lambda p: p.relative_to(destination).as_posix()) if p.is_file()]
+    resource_id = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+    write_json(destination / "resource-manifest.json", {"id": resource_id, "files": files})
+    return resource_id
+
+
+def android_tool(name):
+    ndk = Path(os.environ.get("ANDROID_NDK_ROOT") or os.environ["ANDROID_NDK_HOME"])
+    candidates = (ndk / "toolchains/llvm/prebuilt").glob(f"*/bin/{name}*")
+    return next(path for path in candidates if path.suffix in ("", ".exe"))
 
 
 def tracked_revision():
@@ -59,7 +115,7 @@ def extract_and_check(archive, output, expected):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=SPEC["targets"], required=True)
-    parser.add_argument("--work-root", type=Path, default=ROOT / "_unity")
+    parser.add_argument("--work-root", type=Path, default=ROOT / "_sdk")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--allow-dirty", action="store_true", help="Local experiment only; CI requires a clean source tree")
     args = parser.parse_args()
@@ -95,9 +151,8 @@ def main():
                            (work / "sources" / SPEC["tbb"]["source_directory"] / "third-party-programs.txt",
                             "oneTBB-third-party-programs.txt")):
         shutil.copy2(original, notices / name)
-    shutil.copy2(ROOT / "extras/unity/SDK.md", sdk / "README.md")
+    shutil.copy2(ROOT / "extras/sdk/README.md", sdk / "README.md")
     if settings["os"] == "android":
-        from symbols import android_tool
         triple = "aarch64-linux-android" if settings["architecture"] == "arm64-v8a" else "x86_64-linux-android"
         runtime = android_tool("llvm-readelf").parent.parent / "sysroot/usr/lib" / triple / "libc++_shared.so"
         if not runtime.is_file():
@@ -116,20 +171,24 @@ def main():
         match = re.search(rf'set\({key} "([^"]*)"\)', compiler_text)
         if match:
             compiler[key] = match.group(1)
+    header = (sdk / "usd/include/pxr/pxr.h").read_text(encoding="utf-8")
+    namespace = re.search(r"^#define PXR_INTERNAL_NS (\w+)__pxrReserved__$", header, re.MULTILINE)
+    if not namespace:
+        raise RuntimeError("Cannot identify the SDK namespace in pxr/pxr.h")
     metadata = {
         "schema": 1, "kind": "openusd-static-sdk", "target": args.target,
         "source": tracked_revision(), "upstream_base": SPEC["upstream_base"], "dirty": dirty,
         "specification_sha256": specification_digest(), "configuration": settings,
         "profile": {"usd_linkage": "static-monolithic", "tbb_linkage": "static",
-                    "usd_internal_namespace": "icosaUsd_v0_1", "plugin_path_variable": "ICOSA_USD_PLUGINPATH",
+                    "usd_internal_namespace": namespace.group(1), "plugin_path_variable": "PXR_PLUGINPATH_NAME",
                     "python": False, "imaging": False, "materialx": False, "alembic": False, "draco": False},
         "dependency": SPEC["tbb"], "resources_id": resources_id,
         "toolchain": {"compiler": compiler, "cmake": subprocess.check_output(["cmake", "--version"], text=True).splitlines()[0],
                       "runner_os": os.environ.get("RUNNER_OS"), "runner_image": os.environ.get("ImageVersion")},
-        "sdk_cache": {"key": os.environ.get("ICOSA_USD_SDK_CACHE_KEY"),
-                      "hit": os.environ.get("ICOSA_USD_SDK_CACHE_HIT") == "true"},
+        "sdk_cache": {"key": os.environ.get("OPENUSD_SDK_CACHE_KEY"),
+                      "hit": os.environ.get("OPENUSD_SDK_CACHE_HIT") == "true"},
         "source_inputs": {name: subprocess.check_output(["git", "rev-parse", f"HEAD:{name}"], cwd=ROOT, text=True).strip()
-                          for name in ("pxr", "cmake", "CMakeLists.txt", "extras/unity/build/build.py")},
+                          for name in ("pxr", "cmake", "CMakeLists.txt", "extras/sdk/build/build.py")},
         "files": file_entries(sdk),
     }
     write_json(sdk / "sdk-manifest.json", metadata)
@@ -145,7 +204,7 @@ def main():
                      f"-DOPENUSD_SDK_ROOT={relocated.as_posix()}", *target_flags]
     if settings["os"] in ("android", "ios"):
         cmake_options += ["-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF"]
-    run(["cmake", "-S", ROOT / "extras/unity/sdk-consumer", "-B", consumer_build, *cmake_options],
+    run(["cmake", "-S", ROOT / "extras/sdk/sdk-consumer", "-B", consumer_build, *cmake_options],
         logs / "sdk-consumer-configure.log", env)
     run(["cmake", "--build", consumer_build, "--parallel", args.jobs], logs / "sdk-consumer-build.log", env)
     executable = consumer_build / ("OpenUsdSdkConsumer.exe" if settings["os"] == "windows" else "OpenUsdSdkConsumer")
@@ -159,7 +218,6 @@ def main():
         if not re.search(rf"platform\s+{expected_platform}\s", (logs / "sdk-consumer-platform.log").read_text(encoding="utf-8")):
             raise RuntimeError("SDK consumer has incorrect Apple device/simulator platform metadata")
     else:
-        from symbols import android_tool
         run([android_tool("llvm-readelf"), "-W", "-h", "-l", "-d", executable], logs / "sdk-consumer-platform.log", env)
         report = (logs / "sdk-consumer-platform.log").read_text(encoding="utf-8")
         machine = "AArch64" if settings["architecture"] == "arm64-v8a" else "X86-64"
@@ -172,7 +230,7 @@ def main():
                   "archive": archive.name, "archive_sha256": archive_hash, "archive_files_sha256": "passed",
                   "relocated_consumer_compile_link": "passed", "desktop_schema_export_reopen": "passed" if desktop else "not-run",
                   "mobile_platform_inspection": "not-applicable" if desktop else "passed",
-                  "unity": "not-run", "device_execution": "not-run"}
+                  "device_execution": "not-run"}
     write_json(distribution / "sdk-validation.json", validation)
     print(f"[OpenUsdSdk] {args.target}: archive checksums and relocated consumer link passed; "
           f"desktop execution: {validation['desktop_schema_export_reopen']}; {archive.stat().st_size} bytes", flush=True)

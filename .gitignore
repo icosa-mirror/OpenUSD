@@ -2,8 +2,11 @@
 .DS_Store
 .AppleDouble
 /CMakeUserPresets.json
+/_sdk/
+/extras/sdk/build/__pycache__/
+
+# Local outputs from previous builds
 /_unity/
 /extras/unity/build/__pycache__/
 /extras/unity/tests/managed/bin/
 /extras/unity/tests/managed/obj/
-

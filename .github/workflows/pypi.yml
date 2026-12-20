@@ -26,8 +26,8 @@ env:
 
 jobs:
   Linux:
-    # This fork builds the embedded Unity profile with unity-plugin.yml.
-    if: github.repository != 'icosa-mirror/OpenUSD'
+    # This fork builds the embedded profile with openusd-sdk.yml.
+    if: github.event.repository.fork == false
     strategy:
       matrix:
         ARCH:
@@ -114,7 +114,7 @@ jobs:
           name: dist-linux-${{ matrix.ARCH.NAME }}-${{ matrix.PYTHON.TAG }}
           path: /home/vsts/dist
   macOS:
-    if: github.repository != 'icosa-mirror/OpenUSD'
+    if: github.event.repository.fork == false
     strategy:
       matrix:
         PYTHON:
@@ -194,7 +194,7 @@ jobs:
           name: dist-mac-${{ matrix.PYTHON.TAG }}
           path: ./dist
   Windows:
-    if: github.repository != 'icosa-mirror/OpenUSD'
+    if: github.event.repository.fork == false
     strategy:
       matrix:
         PYTHON:
@@ -256,7 +256,7 @@ jobs:
           path: D:\packaging\dist
 
   CollectPackages:
-    if: ${{ always() && github.repository != 'icosa-mirror/OpenUSD' }}
+    if: ${{ always() && github.event.repository.fork == false }}
     needs: [Linux, macOS, Windows]
     timeout-minutes: 5
     runs-on: ubuntu-24.04
@@ -277,7 +277,7 @@ jobs:
         path: dist-final
 
   Test:
-    if: github.repository != 'icosa-mirror/OpenUSD'
+    if: github.event.repository.fork == false
     needs: [CollectPackages]
     timeout-minutes: 5
     strategy:

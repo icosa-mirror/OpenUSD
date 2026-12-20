@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build one pinned IcosaUsd target. The same entry point is used locally and in CI."""
+"""Build one pinned OpenUSD SDK target. The same entry point is used locally and in CI."""
 import argparse
 import hashlib
 import json
@@ -51,7 +51,7 @@ def run(command, log_path, env, cwd=ROOT):
     if executable:
         command[0] = executable
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    print(f"[IcosaUsd] {log_path.stem}: {' '.join(map(str, command[:5]))}", flush=True)
+    print(f"[OpenUsdSdk] {log_path.stem}: {' '.join(map(str, command[:5]))}", flush=True)
     with log_path.open("w", encoding="utf-8") as log:
         result = subprocess.run(command, cwd=cwd, env=env,
                                 stdout=log, stderr=subprocess.STDOUT, check=False)
@@ -111,10 +111,10 @@ def platform_args(target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", required=True, choices=SPEC["targets"])
-    parser.add_argument("--work-root", type=Path, default=ROOT / "_unity")
+    parser.add_argument("--work-root", type=Path, default=ROOT / "_sdk")
     parser.add_argument("--jobs", type=int, default=3)
-    parser.add_argument("--steps", nargs="+", choices=("tbb", "usd", "wrapper", "test", "stage"),
-                        default=["tbb", "usd", "wrapper", "test", "stage"])
+    parser.add_argument("--steps", nargs="+", choices=("tbb", "usd"),
+                        default=["tbb", "usd"])
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -157,26 +157,16 @@ def main():
             disabled += ["PXR_BUILD_APPLE_FRAMEWORK", "PXR_BUILD_IMAGEIO_PLUGIN"]
         configure("usd", ROOT, usd,
                   ["-DBUILD_SHARED_LIBS=OFF", "-DPXR_BUILD_MONOLITHIC=ON", "-DPXR_FIND_TBB_IN_CONFIG=ON",
-                   f"-DCMAKE_PREFIX_PATH={tbb.as_posix()}", "-DPXR_SET_INTERNAL_NAMESPACE=icosaUsd_v0_1",
-                   "-DPXR_OVERRIDE_PLUGINPATH_NAME=ICOSA_USD_PLUGINPATH",
+                   # Clear overrides left by earlier builds in a reused work directory.
+                   "-UPXR_SET_INTERNAL_NAMESPACE", "-UPXR_OVERRIDE_PLUGINPATH_NAME",
+                   f"-DCMAKE_PREFIX_PATH={tbb.as_posix()}",
                    *[f"-D{option}=OFF" for option in disabled]])
-    if "wrapper" in args.steps:
-        configure("wrapper", ROOT / "extras/unity", target / "native",
-                  [f"-DCMAKE_PREFIX_PATH={usd.as_posix()};{tbb.as_posix()}",
-                   f"-DICOSA_USD_SOURCE_REVISION={subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()}",
-                   f"-DICOSA_USD_RESOURCE_DIR={usd.as_posix()}/lib/usd"])
-    if "test" in args.steps and SPEC["targets"][args.target]["os"] not in ("ios", "android"):
-        run(["ctest", "--test-dir", target / "wrapper-build", "--output-on-failure"],
-            logs / "native-test.log", env)
-    if "stage" in args.steps:
-        run([sys.executable, HERE / "package.py", "stage", "--target", args.target, "--work-root", work],
-            logs / "stage.log", env)
-    print(f"[IcosaUsd] Completed {args.target}; logs: {logs}", flush=True)
+    print(f"[OpenUsdSdk] Completed {args.target}; logs: {logs}", flush=True)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f"[IcosaUsd] {error}", file=sys.stderr)
+        print(f"[OpenUsdSdk] {error}", file=sys.stderr)
         sys.exit(1)

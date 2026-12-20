@@ -1,7 +1,0 @@
-{
-  "name": "Icosa.OpenUsd.Editor",
-  "rootNamespace": "Icosa.OpenUsd.Editor",
-  "references": ["Icosa.OpenUsd.Bindings", "Icosa.OpenUsd.Unity"],
-  "includePlatforms": ["Editor"],
-  "autoReferenced": true
-}
